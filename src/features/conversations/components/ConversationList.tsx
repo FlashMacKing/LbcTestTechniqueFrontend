@@ -1,30 +1,43 @@
+import Link from 'next/link'
 import { Avatar } from '@/shared/ui/Avatar'
-import { Card } from '@/shared/ui/Card'
 import type { ConversationSummary } from '../domain/conversationSummary'
+import { ConversationShortcut } from './ConversationShortcut'
 
 interface ConversationListProps {
   conversations: ConversationSummary[]
+  activeConversationId?: number
 }
 
-export function ConversationList({ conversations }: ConversationListProps) {
+export function ConversationList({ conversations, activeConversationId }: ConversationListProps) {
   return (
     // Safari drops the list semantics of an unstyled list without this role
-    <ul role="list" className="flex flex-col gap-4">
-      {conversations.map(({ id, participantName, dateTime, dateLabel }) => (
-        <li key={id}>
-          <Card href={`/conversations/${id}`}>
-            <div className="flex items-center gap-4 sm:gap-8">
+    <ul role="list" className="divide-y divide-line">
+      {conversations.map(({ id, participantName, dateTime, dateLabel }) => {
+        const isActive = id === activeConversationId
+
+        return (
+          <li key={id} className="relative">
+            <Link
+              href={`/conversations/${id}`}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex items-center gap-4 py-3 pr-4 transition-[background-color] hover:bg-canvas focus-visible:-outline-offset-2 ${
+                isActive ? 'border-l-4 border-brand-strong bg-canvas pl-3' : 'pl-4'
+              }`}
+            >
               <Avatar name={participantName} />
               <div className="min-w-0">
-                <p className="font-semibold wrap-anywhere">{participantName}</p>
+                <p className={`line-clamp-2 wrap-anywhere ${isActive ? 'font-bold' : 'font-medium'}`}>
+                  {participantName}
+                </p>
                 <time dateTime={dateTime} className="text-sm text-muted">
                   {dateLabel}
                 </time>
               </div>
-            </div>
-          </Card>
-        </li>
-      ))}
+            </Link>
+            {isActive && <ConversationShortcut />}
+          </li>
+        )
+      })}
     </ul>
   )
 }

@@ -12,7 +12,7 @@ export function MessageBubble({ author, isMine, body, dateTime, dateLabel }: Mes
       <p className={isMine ? 'sr-only' : 'text-sm text-muted wrap-anywhere'}>{author}</p>
       {/* The transparent border becomes visible in high contrast mode, where backgrounds are removed */}
       <p
-        className={`max-w-[85%] rounded-2xl border border-transparent px-4 py-2 whitespace-pre-wrap wrap-anywhere sm:max-w-[75%] ${
+        className={`max-w-[85%] rounded-2xl border border-transparent px-4 py-2 whitespace-pre-wrap wrap-anywhere sm:max-w-[min(75%,65ch)] ${
           isMine ? 'bg-brand-strong text-white' : 'bg-line text-ink'
         }`}
       >

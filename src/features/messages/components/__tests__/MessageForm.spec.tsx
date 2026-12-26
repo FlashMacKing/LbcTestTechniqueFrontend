@@ -1,0 +1,166 @@
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import type { WriteFailure } from '@/shared/writeFailure'
+import { MessageForm } from '../MessageForm'
+
+const onSend = jest.fn<Promise<WriteFailure | null>, [string]>()
+
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Votre message' })
+const button = () => screen.getByRole('button')
+const type = (value: string) => fireEvent.change(field(), { target: { value } })
+const submit = () => act(async () => void fireEvent.click(button()))
+
+// Leaves the request pending until the test answers it
+const pendingSend = () => {
+  let answer: (failure: WriteFailure | null) => void = () => {}
+  onSend.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+
+  return (failure: WriteFailure | null) => act(async () => answer(failure))
+}
+
+beforeEach(() => {
+  onSend.mockReset()
+  onSend.mockResolvedValue(null)
+})
+
+describe('MessageForm', () => {
+  it('sends the trimmed text, then empties and focuses the field and announces the success', async () => {
+    render(<MessageForm onSend={onSend} />)
+    type('  Bonjour\nJeremie  ')
+
+    await submit()
+
+    expect(onSend.mock.calls).toEqual([['Bonjour\nJeremie']])
+    expect(field()).toHaveValue('')
+    expect(field()).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Message envoyé.')
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+  })
+
+  it('sends once and keeps the text visible while the answer is awaited', async () => {
+    const answer = pendingSend()
+    render(<MessageForm onSend={onSend} />)
+    type('Bonjour')
+    button().focus()
+
+    // In the same batch: React has not rendered the "sending" state yet at the second click
+    act(() => {
+      button().click()
+      button().click()
+    })
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    fireEvent.click(button())
+
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(field()).toHaveValue('Bonjour')
+    expect(field()).toHaveAttribute('readonly')
+    expect(button()).toHaveTextContent('Envoi…')
+    expect(button()).toHaveAttribute('aria-disabled', 'true')
+    expect(button()).toHaveFocus()
+
+    await answer(null)
+    expect(button()).toHaveTextContent('Envoyer')
+    expect(field()).not.toHaveAttribute('readonly')
+    type('Encore')
+    await submit()
+    expect(onSend).toHaveBeenCalledTimes(2)
+  })
+
+  describe('the Enter key', () => {
+    const pressEnter = (init: object) => {
+      const event = createEvent.keyDown(field(), { key: 'Enter', ...init })
+      fireEvent(field(), event)
+
+      return event.defaultPrevented
+    }
+
+    it('sends the message without adding a line', async () => {
+      render(<MessageForm onSend={onSend} />)
+      type('Bonjour')
+      let isPrevented = false
+
+      await act(async () => {
+        isPrevented = pressEnter({})
+      })
+
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(isPrevented).toBe(true)
+    })
+
+    it.each([
+      ['adds a line with Shift', { shiftKey: true }, false],
+      ['confirms a word being composed', { isComposing: true }, false],
+      ['confirms a word being composed in Safari', { keyCode: 229 }, false],
+      ['does nothing when it stays down', { repeat: true }, true],
+    ])('%s', (_case, init, expectedPrevented) => {
+      render(<MessageForm onSend={onSend} />)
+      type('Bonjour')
+
+      expect(pressEnter(init)).toBe(expectedPrevented)
+      expect(onSend).not.toHaveBeenCalled()
+    })
+  })
+
+  it.each([
+    ['an empty', '  \n', /^Écrivez un message avant de l’envoyer\.$/],
+    ['a too long', 'a'.repeat(2001), /^Votre message est trop long\s: 2000 caractères maximum\.$/],
+  ])('explains why %s message is not sent', async (_case, text, expected) => {
+    render(<MessageForm onSend={onSend} />)
+    type(text)
+
+    await submit()
+
+    expect(onSend).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(expected)
+    expect(field()).toHaveAccessibleDescription(expected)
+    expect(field()).toBeInvalid()
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveValue(text)
+  })
+
+  it.each<[WriteFailure, RegExp]>([
+    ['unavailable', /^Message non envoyé à cause d’un problème technique\. Votre texte est conservé/],
+    ['uncertain', /^Votre message a peut-être été envoyé\. Vérifiez la conversation avant de le renvoyer\./],
+    ['not-found', /^Cette conversation n’est plus disponible\.$/],
+    ['invalid', /^Ce message ne peut pas être envoyé\.$/],
+  ])('keeps the text and explains the failure "%s"', async (failure, expected) => {
+    onSend.mockResolvedValue(failure)
+    render(<MessageForm onSend={onSend} />)
+    type(' Mon texte ')
+
+    await submit()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(expected)
+    expect(field()).toHaveAccessibleDescription(expected)
+    expect(field()).toHaveValue(' Mon texte ')
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('never calls an uncertain message unsent, and lets the user check without losing the text', async () => {
+    onSend.mockResolvedValue('uncertain')
+    render(<MessageForm onSend={onSend} />)
+    type('Bonjour')
+
+    await submit()
+
+    const alert = screen.getByRole('alert')
+    expect(alert).not.toHaveTextContent(/non envoyé/i)
+    expect(within(alert).getByRole('link', { name: 'Vérifier dans un nouvel onglet' })).toHaveAttribute('target', '_blank')
+  })
+
+  it('removes the error once the message is sent', async () => {
+    onSend.mockResolvedValueOnce('unavailable')
+    render(<MessageForm onSend={onSend} />)
+    type('Bonjour')
+    await submit()
+
+    await submit()
+
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+    expect(field()).not.toHaveAccessibleDescription()
+    expect(field()).toHaveValue('')
+  })
+})

@@ -14,7 +14,7 @@ grep -rnE "fetch\(|axios|swr|react-query|getServerSideProps|getStaticProps|db\.j
 cat src/server/routes.json package.json
 ```
 
-When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations and messages on the server, in `getServerSideProps`, through `getConversations` and `getMessages` (`src/features/<feature>/data/`) and the API client `src/shared/api.ts`.
+When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations and messages on the server, in `getServerSideProps`, through `getConversations`, `getMessages` and `getUsers` (`src/features/<feature>/data/`) and the API client `src/shared/api.ts`. The browser writes through the app's own routes in `src/pages/api`.
 
 ## 2. What the mock API really does
 
@@ -22,13 +22,14 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 
 | Request | Real behaviour |
 |---|---|
-| `GET /conversations/:userId` | Conversations where the user is sender **or** recipient. Unknown user: `200 []`, not `404` |
+| `GET /conversations/:userId` | Conversations where the user is sender **or** recipient. Unknown user: `200 []`, not `404`. The middleware reads the live data and dates each conversation by its last message |
 | `GET /conversation/:id` | **Always `200 []`.** The middleware intercepts it. Find the conversation in the user's list instead |
 | `GET /messages/:conversationId` | Array of messages. Unknown conversation: `200 []` |
 | `GET /user/:id` | An **array** of one user, not an object |
 | `GET /users`, `GET /user/:id` | Include each user's `token` |
 | `POST /messages/:conversationId` | `201` with the created object. **The URL id is not saved**: send `conversationId`, `authorId`, `timestamp` and `body`, or the message never appears. An empty body is accepted |
-| `POST /conversations/:userId` | `201`, but only the fields sent are saved. Send the complete `Conversation` without `id`. It is **missing from `GET /conversations` until the server restarts**, because the middleware reads `db.json` once at startup |
+| `POST /conversations/:userId` | `201`, but only the fields sent are saved. Send the complete `Conversation` without `id`. |
+| `PATCH /conversations/:id` | **`404`**: the date of the last message cannot be updated |
 | `DELETE /message/:id`, `DELETE /conversation/:id` | **`404`**: these rewrites do not work for deletion |
 
 - Timestamps are Unix **seconds**: `Math.floor(Date.now() / 1000)`, and `new Date(timestamp * 1000)` to display.
@@ -39,6 +40,7 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 
 - Components never call `fetch` or import `data`. The page passes them data and actions as props.
 - `src/shared/api.ts` is the **only** API client. It owns the base URL, JSON parsing, status checks, timeout and error type (`ApiError`). Extend it rather than calling `fetch` elsewhere. Add one typed function per use in `src/features/<feature>/data/`, such as `getConversations(userId)`. Do not write functions nobody calls yet.
+- Write with `apiCreate(path, body)`: it returns the new id, and its `ApiError` says with `isUncertainWrite` whether the write may have been saved. Answer the browser with `sendWriteError`.
 - Read a list with `apiGetList(path, parseRow)`: it drops and counts the malformed rows, and fails when none is valid.
 - The base URL is `API_URL`, defaulting to `http://localhost:3005` (see `.env.example`). It is server-only: never prefix it with `NEXT_PUBLIC_`.
 - Use native `fetch`. A data library needs a justification in the plan.
@@ -57,8 +59,8 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 
 - `fetch` does not reject on HTTP errors: check `response.ok`.
 - Distinguish "no data" (`200 []`), "server unavailable" (`503` or a network failure) and "invalid request" (`4xx`). The README says the servers sometimes crash, so failure is a normal case here.
-- Offer a retry for failed reads. Retry automatically only for `GET`, a limited number of times: repeating a `POST` can create duplicates.
-- When sending fails, keep the user's text.
+- Offer a retry for failed reads. `apiGet` already tries again once, after a network failure or a `5xx`, within the same 3 seconds. Never retry a `POST`: it can create duplicates.
+- When sending fails, keep the user's text. When the result is unknown, say so: never write that the message was not sent.
 - Cancel or ignore outdated responses when the selected conversation changes (`AbortController`).
 - Show loading, empty, error and success states (see `frontend-design`).
 

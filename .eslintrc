@@ -78,7 +78,9 @@
             ],
             "from": [
               "./src/features/*/data/**",
-              "./src/shared/api.*"
+              "./src/shared/api.*",
+              "./src/shared/apiRoute.*",
+              "./src/shared/browserApi.*"
             ],
             "message": "Components receive data and actions as props from the page."
           },

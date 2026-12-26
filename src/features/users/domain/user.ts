@@ -3,3 +3,5 @@ export interface User {
   nickname: string
   token: string
 }
+
+export type UserSummary = Pick<User, 'id' | 'nickname'>

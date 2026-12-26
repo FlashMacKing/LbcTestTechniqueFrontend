@@ -49,6 +49,16 @@ const third = {
   dateLabel: '7 juillet 2021 à 11:04',
 }
 
+const context = {
+  conversationId: 1,
+  participantName: 'Jeremie',
+  conversations: [
+    { id: 3, participantName: 'Elodie', dateTime: '2021-07-07T09:04:27.000Z', dateLabel: '7 juillet 2021' },
+    { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' },
+  ],
+  hasHiddenConversations: false,
+}
+
 const json = (body: unknown): Answer => async () => Response.json(body)
 const httpError: Answer = async () => new Response('Internal Server Error', { status: 500 })
 
@@ -90,12 +100,7 @@ describe('getServerSideProps', () => {
     const { res, result } = await loadPage('1')
 
     expect(result).toEqual({
-      props: {
-        status: 'success',
-        participantName: 'Jeremie',
-        messages: [first, second, third],
-        hasHiddenMessages: false,
-      },
+      props: { status: 'success', ...context, messages: [first, second, third], hasHiddenMessages: false },
     })
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
@@ -108,7 +113,14 @@ describe('getServerSideProps', () => {
     const { result } = await loadPage('3')
 
     expect(result).toEqual({
-      props: { status: 'success', participantName: 'Elodie', messages: [], hasHiddenMessages: false },
+      props: {
+        status: 'success',
+        ...context,
+        conversationId: 3,
+        participantName: 'Elodie',
+        messages: [],
+        hasHiddenMessages: false,
+      },
     })
   })
 
@@ -121,6 +133,14 @@ describe('getServerSideProps', () => {
 
     expect(result).toMatchObject({ props: { messages: [first, second, third], hasHiddenMessages: true } })
     expect(jest.mocked(console.warn).mock.calls).toEqual([[expect.stringContaining('messages'), 2]])
+  })
+
+  it('reports hidden conversations next to the open one', async () => {
+    mockApi({ conversations: json([null, ...conversations]) })
+
+    const { result } = await loadPage('1')
+
+    expect(result).toMatchObject({ props: { status: 'success', ...context, hasHiddenConversations: true } })
   })
 
   it.each(['0', '-1', 'abc', '1.5', '1e3', '01', '99999999999999999999', ['1'], undefined])(
@@ -156,33 +176,39 @@ describe('getServerSideProps', () => {
     expect(jest.mocked(console.warn).mock.calls).toEqual([[expect.stringContaining('conversations'), 1]])
   })
 
-  it('keeps the error state of a client-side navigation without forcing a reload', async () => {
-    mockApi({ messages: httpError })
+  it.each<[Endpoint, object]>([
+    ['conversations', { status: 'error' }],
+    ['messages', { status: 'messages-error', ...context }],
+  ])('does not force a reload when the %s fail during a client-side navigation', async (endpoint, props) => {
+    mockApi({ [endpoint]: httpError })
 
     const { res, result } = await loadPage('1', { 'x-nextjs-data': '1' })
 
-    expect(result).toEqual({ props: { status: 'error' } })
+    expect(result).toEqual({ props })
     expect(res.statusCode).toBe(200)
   })
 
-  describe.each<Endpoint>(['conversations', 'messages'])('when the %s request fails', (endpoint) => {
+  describe.each<[Endpoint, object]>([
+    ['conversations', { status: 'error' }],
+    ['messages', { status: 'messages-error', ...context }],
+  ])('when the %s request fails', (endpoint, props) => {
     it.each<[string, Answer, { kind: string; status?: number }]>([
       ['a network failure', () => Promise.reject(new TypeError('fetch failed')), { kind: 'network' }],
       ['an HTTP error', httpError, { kind: 'http', status: 500 }],
       ['a body that is not JSON', async () => new Response('<html></html>'), { kind: 'invalid-response' }],
       ['a body that is not a list', json({ body: 'secret' }), { kind: 'invalid-response' }],
       ['only malformed rows', json([{ body: 'secret' }, null]), { kind: 'invalid-response' }],
-    ])('answers 503 with the error state after %s', async (_case, answer, logged) => {
+    ])('answers 503 and says what is missing after %s', async (_case, answer, logged) => {
       mockApi({ [endpoint]: answer })
 
       const { res, result } = await loadPage('1')
 
-      expect(result).toEqual({ props: { status: 'error' } })
+      expect(result).toEqual({ props })
       expect(res.statusCode).toBe(503)
       expect(jest.mocked(console.error).mock.calls).toEqual([[expect.any(String), logged]])
     })
 
-    it('answers 503 with the error state after a timeout', async () => {
+    it('answers 503 and says what is missing after a timeout', async () => {
       const abortAfter = AbortSignal.timeout.bind(AbortSignal)
       jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => abortAfter(10))
       mockApi({
@@ -194,7 +220,7 @@ describe('getServerSideProps', () => {
 
       const { res, result } = await loadPage('1')
 
-      expect(result).toEqual({ props: { status: 'error' } })
+      expect(result).toEqual({ props })
       expect(res.statusCode).toBe(503)
       expect(console.error).toHaveBeenCalledWith(expect.any(String), { kind: 'timeout', status: undefined })
     })

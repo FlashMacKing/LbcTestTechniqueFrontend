@@ -1,7 +1,43 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { AppProps } from 'next/app'
 import Router from 'next/router'
+import { sendMessage } from '@/features/messages/data/sendMessage'
+import HomePage from '../pages'
 import App from '../pages/_app'
+import ConversationPage from '../pages/conversations/[id]'
+import NewConversationPage from '../pages/conversations/new'
+
+jest.mock('next/router', () => {
+  const { default: Router } = jest.requireActual('next/router')
+
+  return { __esModule: true, default: Router, useRouter: () => ({ push: jest.fn() }) }
+})
+
+jest.mock('../features/messages/data/sendMessage')
+
+const list = {
+  conversations: [
+    { id: 3, participantName: 'Elodie', dateTime: '2021-07-07T09:04:27.000Z', dateLabel: '7 juillet 2021' },
+    { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' },
+  ],
+  hasHiddenConversations: false,
+}
+
+const conversation = (conversationId: number, participantName: string) => ({
+  Component: ConversationPage,
+  pageProps: {
+    status: 'success',
+    ...list,
+    conversationId,
+    participantName,
+    messages: [
+      { id: 1, isMine: false, body: 'Bonjour', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021 à 08:04' },
+    ],
+    hasHiddenMessages: false,
+  },
+})
+
+const toAppProps = (props: { Component: unknown; pageProps: unknown }) => props as unknown as AppProps
 
 describe('App', () => {
   it('shows the logo, linked to the home page, above the page', () => {
@@ -26,5 +62,111 @@ describe('App', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Chargement en cours…')
     jest.useRealTimers()
+  })
+
+  it('keeps the list and its focus from one screen to another, but not the messages', () => {
+    const getRow = () => screen.getByRole('link', { name: /^Elodie/ })
+    const getMessages = () => screen.getByRole('region', { name: 'Messages' })
+
+    const { rerender } = render(
+      <App {...toAppProps({ Component: HomePage, pageProps: { status: 'success', ...list } })} />,
+    )
+    const row = getRow()
+    row.focus()
+
+    rerender(<App {...toAppProps(conversation(3, 'Elodie'))} />)
+    expect(getRow()).toBe(row)
+    expect(row).toHaveFocus()
+    const elodieMessages = getMessages()
+
+    rerender(<App {...toAppProps(conversation(1, 'Jeremie'))} />)
+    expect(getRow()).toBe(row)
+    expect(row).toHaveFocus()
+    expect(getMessages()).not.toBe(elodieMessages)
+
+    const users = [{ id: 5, nickname: 'Camille' }]
+    rerender(
+      <App {...toAppProps({ Component: NewConversationPage, pageProps: { status: 'success', ...list, users } })} />,
+    )
+    expect(getRow()).toBe(row)
+    expect(row).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Camille' })).toBeInTheDocument()
+  })
+
+  describe('when a message fails and the user leaves its conversation', () => {
+    const getField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Votre message' })
+    const elodie = <App {...toAppProps(conversation(3, 'Elodie'))} />
+    const jeremie = <App {...toAppProps(conversation(1, 'Jeremie'))} />
+    type Result = Awaited<ReturnType<typeof sendMessage>>
+
+    const sendToJeremie = async () => {
+      let answer: (result: Result) => void = () => {}
+      jest.mocked(sendMessage).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+      const { rerender } = render(jeremie)
+      fireEvent.change(getField(), { target: { value: 'Toujours disponible ?' } })
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Envoyer' })))
+
+      return { rerender, answer: (result: Result) => act(async () => answer(result)) }
+    }
+
+    it('says so on any page, then gives the text back in that conversation only', async () => {
+      const { rerender, answer } = await sendToJeremie()
+      rerender(<App {...toAppProps({ Component: ConversationPage, pageProps: { status: 'error' } })} />)
+      await answer({ ok: false, failure: 'unavailable' })
+
+      const notice = 'Votre message à Jeremie n’a pas été envoyé.'
+      expect(screen.getByText(notice, { exact: false })).toBeInTheDocument()
+
+      rerender(elodie)
+      expect(screen.getByText(notice, { exact: false })).toBeInTheDocument()
+      expect(getField()).toHaveValue('')
+      expect(screen.getByRole('link', { name: 'Retrouver le message' })).toHaveAttribute('href', '/conversations/1')
+
+      rerender(jeremie)
+      expect(getField()).toHaveValue('Toujours disponible ?')
+      expect(screen.getByText(/^Message non envoyé/)).toBeInTheDocument()
+      expect(screen.queryByText(notice, { exact: false })).not.toBeInTheDocument()
+
+      rerender(elodie)
+      expect(getField()).toHaveValue('')
+      expect(screen.getAllByText(notice, { exact: false })).toHaveLength(1)
+    })
+
+    it('keeps a text whose failure was already shown, unless the user erased it', async () => {
+      const { rerender, answer } = await sendToJeremie()
+      await answer({ ok: false, failure: 'unavailable' })
+      rerender(elodie)
+      expect(screen.getByRole('link', { name: 'Retrouver le message' })).toBeInTheDocument()
+
+      rerender(jeremie)
+      expect(getField()).toHaveValue('Toujours disponible ?')
+      fireEvent.change(getField(), { target: { value: '' } })
+      rerender(elodie)
+      expect(screen.queryByRole('link', { name: 'Retrouver le message' })).not.toBeInTheDocument()
+    })
+
+    it('adds the text to a draft started since, and does not say "not sent" when it is uncertain', async () => {
+      const { rerender, answer } = await sendToJeremie()
+      rerender(elodie)
+      rerender(jeremie)
+      fireEvent.change(getField(), { target: { value: 'Autre question' } })
+
+      await answer({ ok: false, failure: 'uncertain' })
+
+      expect(getField()).toHaveValue('Toujours disponible ?\nAutre question')
+      expect(screen.getByText(/a peut-être été envoyé/)).toBeInTheDocument()
+    })
+
+    it('stays quiet when it succeeds', async () => {
+      const { rerender, answer } = await sendToJeremie()
+      rerender(elodie)
+      await answer({
+        ok: true,
+        message: { id: 9, isMine: true, body: 'Toujours disponible ?', dateTime: '2021-07-08T06:00:00.000Z', dateLabel: '8 juillet 2021 à 08:00' },
+      })
+
+      expect(screen.queryByText(/Votre message à/)).not.toBeInTheDocument()
+      expect(getField()).toHaveValue('')
+    })
   })
 })

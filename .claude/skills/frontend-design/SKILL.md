@@ -8,7 +8,7 @@ description: UI and UX rules for this repository - visual identity, responsive m
 ## 1. Look before designing
 
 1. Read `src/styles/globals.css`, `src/shared/ui` and the neighbouring components.
-2. For the messaging screens, open the wireframes in `sketches/` (`list-*` and `conv-*`, mobile and desktop). They define the layout; the visual style is free.
+2. For the messaging screens, open the wireframes in `sketches/` (`list-*` and `conv-*`, mobile and desktop). They define the layout, except that from `md` two columns (list on the left, conversation on the right) replace the desktop sketches. The visual style is free.
 3. Match the size of the change to the request. "Change this button's colour" changes one declaration, not the button's design.
 
 ## 2. Existing identity
@@ -79,7 +79,8 @@ Extend an existing component when the new need is a variant of it. Create a new 
 |---|---|
 | `Avatar` | Round initial, always displayed next to the name |
 | `Button` | Main action |
-| `Card` | White bordered surface, optionally a link |
+| `ButtonLink` | Link that looks like the main action, to open a page |
+| `Card` | White bordered surface |
 | `Header` | Logo linking to the home page, rendered once in `_app.tsx` |
 | `NavigationProgress` | Loading bar shown while a page opens, rendered once in `_app.tsx` |
 | `StatusMessage` | Empty or error state, with an optional action |

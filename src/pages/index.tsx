@@ -1,12 +1,14 @@
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
-import { ConversationList } from '@/features/conversations/components/ConversationList'
+import type { ReactElement } from 'react'
+import { ConversationsLayout } from '@/features/conversations/components/ConversationsLayout'
 import { getConversations } from '@/features/conversations/data/getConversations'
 import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
-import { ApiError } from '@/shared/api'
+import { reportApiError } from '@/shared/api'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
+import { ButtonLink } from '@/shared/ui/ButtonLink'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
 
 type HomePageProps =
@@ -32,11 +34,7 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
       },
     }
   } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error
-    }
-
-    console.error('Conversations unavailable:', { kind: error.kind, status: error.status })
+    reportApiError('Conversations unavailable:', error)
     setUnavailable(req, res)
 
     return { props: { status: 'error' } }
@@ -44,38 +42,41 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
 }
 
 function HomeContent(props: HomePageProps) {
-  if (props.status === 'error') {
+  if (props.status === 'success' && props.conversations.length > 0) {
     return (
-      <StatusMessage
-        variant="error"
-        title="Vos conversations sont indisponibles"
-        description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
-        action={
-          <form action="/" method="get">
-            <Button type="submit">Réessayer</Button>
-          </form>
-        }
-      />
-    )
-  }
-
-  if (props.conversations.length === 0) {
-    return (
-      <StatusMessage
-        variant="empty"
-        title="Aucune conversation"
-        description="Vos échanges avec les autres utilisateurs apparaîtront ici."
-      />
+      <div className="m-auto w-full max-w-2xl px-4 py-6 md:px-6">
+        <StatusMessage
+          variant="empty"
+          title="Sélectionnez une conversation"
+          description="Choisissez un échange dans la liste pour lire ses messages."
+        />
+      </div>
     )
   }
 
   return (
-    <>
-      <ConversationList conversations={props.conversations} />
-      {props.hasHiddenConversations && (
-        <p className="mt-4 text-sm text-muted">Certaines conversations n’ont pas pu être affichées.</p>
+    <main className="mx-auto w-full max-w-2xl px-4 py-6">
+      <h1 className="mb-6 text-2xl font-bold">Mes conversations</h1>
+      {props.status === 'error' ? (
+        <StatusMessage
+          variant="error"
+          title="Vos conversations sont indisponibles"
+          description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
+          action={
+            <form action="/" method="get">
+              <Button type="submit">Réessayer</Button>
+            </form>
+          }
+        />
+      ) : (
+        <StatusMessage
+          variant="empty"
+          title="Aucune conversation"
+          description="Vos échanges avec les autres utilisateurs apparaîtront ici."
+          action={<ButtonLink href="/conversations/new">Nouvelle conversation</ButtonLink>}
+        />
       )}
-    </>
+    </main>
   )
 }
 
@@ -87,10 +88,20 @@ export default function HomePage(props: HomePageProps) {
         <meta name="description" content="Retrouvez vos échanges avec les autres utilisateurs de leboncoin." />
       </Head>
 
-      <main className="mx-auto w-full max-w-2xl px-4 py-6">
-        <h1 className="mb-6 text-2xl font-bold">Mes conversations</h1>
-        <HomeContent {...props} />
-      </main>
+      <HomeContent {...props} />
     </>
   )
 }
+
+HomePage.getLayout = (page: ReactElement, props: HomePageProps) =>
+  props.status === 'success' && props.conversations.length > 0 ? (
+    <ConversationsLayout
+      conversations={props.conversations}
+      hasHiddenConversations={props.hasHiddenConversations}
+      isDetailOpen={false}
+    >
+      {page}
+    </ConversationsLayout>
+  ) : (
+    page
+  )

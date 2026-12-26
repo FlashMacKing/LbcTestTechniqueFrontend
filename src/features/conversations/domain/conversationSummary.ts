@@ -21,3 +21,18 @@ export const toConversationSummaries = (conversations: Conversation[], userId: n
     dateTime: toIsoDate(conversation.lastMessageTimestamp),
     dateLabel: formatDate(conversation.lastMessageTimestamp),
   }))
+
+// Applies the dates of the messages sent since the list was loaded, by conversation id
+export const updateLastMessageDates = (
+  conversations: ConversationSummary[],
+  sentDates: Record<number, string>,
+): ConversationSummary[] =>
+  conversations
+    .map((conversation) => {
+      const sentAt = Date.parse(sentDates[conversation.id])
+
+      return sentAt > Date.parse(conversation.dateTime)
+        ? { ...conversation, dateTime: sentDates[conversation.id], dateLabel: formatDate(sentAt / 1000) }
+        : conversation
+    })
+    .sort((a, b) => Date.parse(b.dateTime) - Date.parse(a.dateTime) || b.id - a.id)

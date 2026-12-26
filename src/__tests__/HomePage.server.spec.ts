@@ -79,7 +79,7 @@ describe('getServerSideProps', () => {
   })
 
   it('answers 503 with the error state when the API fails', async () => {
-    fetchMock.mockResolvedValue(new Response('Internal Server Error', { status: 500 }))
+    fetchMock.mockImplementation(async () => new Response('Internal Server Error', { status: 500 }))
 
     const { res, result } = await loadPage()
 
@@ -89,7 +89,7 @@ describe('getServerSideProps', () => {
   })
 
   it('keeps the error state of a client-side navigation without forcing a reload', async () => {
-    fetchMock.mockResolvedValue(new Response('Internal Server Error', { status: 500 }))
+    fetchMock.mockImplementation(async () => new Response('Internal Server Error', { status: 500 }))
 
     const { res, result } = await loadPage({ 'x-nextjs-data': '1' })
 
