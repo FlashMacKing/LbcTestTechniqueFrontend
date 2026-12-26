@@ -71,7 +71,10 @@
             "message": "data never imports components."
           },
           {
-            "target": "./src/features/*/components/**",
+            "target": [
+              "./src/features/*/components/**",
+              "./src/shared/ui/**"
+            ],
             "from": [
               "./src/features/*/data/**",
               "./src/shared/api.*"
@@ -118,7 +121,8 @@
     },
     {
       "files": [
-        "src/features/*/components/**"
+        "src/features/*/components/**",
+        "src/shared/ui/**"
       ],
       "rules": {
         "no-restricted-globals": [

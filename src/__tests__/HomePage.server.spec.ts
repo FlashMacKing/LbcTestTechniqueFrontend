@@ -1,0 +1,101 @@
+/** @jest-environment node */
+import type { GetServerSidePropsContext } from 'next'
+import { getServerSideProps } from '../pages'
+
+const originalFetch = global.fetch
+const fetchMock = jest.fn()
+
+const rows = [
+  {
+    id: 1,
+    recipientId: 2,
+    recipientNickname: 'Jeremie',
+    senderId: 1,
+    senderNickname: 'Thibaut',
+    lastMessageTimestamp: 1625637849,
+  },
+  {
+    id: 3,
+    recipientId: 1,
+    recipientNickname: 'Thibaut',
+    senderId: 4,
+    senderNickname: 'Elodie',
+    lastMessageTimestamp: 1625648667,
+  },
+]
+
+const elodie = { id: 3, participantName: 'Elodie', dateTime: '2021-07-07T09:04:27.000Z', dateLabel: '7 juillet 2021' }
+const jeremie = { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' }
+
+const loadPage = async () => {
+  const res = { statusCode: 200, setHeader: jest.fn() }
+  const result = await getServerSideProps({ res } as unknown as GetServerSidePropsContext)
+
+  return { res, result }
+}
+
+beforeEach(() => {
+  global.fetch = fetchMock
+  jest.spyOn(console, 'error').mockImplementation(() => {})
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  global.fetch = originalFetch
+  fetchMock.mockReset()
+  jest.restoreAllMocks()
+})
+
+describe('getServerSideProps', () => {
+  it('returns only the displayed fields, most recent first, and forbids caching', async () => {
+    fetchMock.mockResolvedValue(Response.json(rows))
+
+    const { res, result } = await loadPage()
+
+    expect(result).toEqual({
+      props: { status: 'success', conversations: [elodie, jeremie], hasHiddenConversations: false },
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
+  })
+
+  it('returns an empty list when the user has no conversation', async () => {
+    fetchMock.mockResolvedValue(Response.json([]))
+
+    const { res, result } = await loadPage()
+
+    expect(result).toEqual({ props: { status: 'success', conversations: [], hasHiddenConversations: false } })
+    expect(res.statusCode).toBe(200)
+  })
+
+  it('reports hidden conversations without logging their content', async () => {
+    fetchMock.mockResolvedValue(Response.json([{ ...rows[0], lastMessageTimestamp: null }, rows[1]]))
+
+    const { result } = await loadPage()
+
+    expect(result).toEqual({ props: { status: 'success', conversations: [elodie], hasHiddenConversations: true } })
+    expect(console.warn).toHaveBeenCalledWith(expect.any(String), 1)
+  })
+
+  it('answers 503 with the error state when the API fails', async () => {
+    fetchMock.mockResolvedValue(new Response('Internal Server Error', { status: 500 }))
+
+    const { res, result } = await loadPage()
+
+    expect(result).toEqual({ props: { status: 'error' } })
+    expect(res.statusCode).toBe(503)
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), { kind: 'http', status: 500 })
+  })
+
+  it('does not present a programming error as an unavailable API', async () => {
+    const bug = new TypeError('bug')
+    fetchMock.mockResolvedValue({
+      text: async () => '[]',
+      get ok() {
+        throw bug
+      },
+    })
+
+    await expect(loadPage()).rejects.toBe(bug)
+  })
+})

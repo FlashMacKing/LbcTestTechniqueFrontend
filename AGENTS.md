@@ -9,7 +9,7 @@ These facts describe the project when this file was written. If the code disagre
 A messaging interface for leboncoin users: list conversations, read one, send messages, on mobile and desktop. The requirements are in `README.md`, the wireframes in `sketches/`.
 
 - Next.js 15 with the **Pages Router**, React 19, TypeScript in strict mode, locale `fr`
-- CSS Modules; no UI library
+- Tailwind CSS 4, configured in `src/styles/globals.css`; no UI library
 - Mock REST API with JSON Server; no database, no real backend
 - Jest and Testing Library; no Playwright. ESLint; no Prettier
 - npm, Node 22 (`.nvmrc`)
@@ -31,9 +31,9 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | `src/pages/` | Routes only: load data, pick the state, compose components |
 | `src/features/<feature>/domain/` | Types and pure business rules, in plain TypeScript |
 | `src/features/<feature>/data/` | API calls and response checks |
-| `src/features/<feature>/components/` | The feature's components, each with its CSS Module |
-| `src/shared/` | Code used by several features |
-| `src/styles/` | `globals.css` (`Home.module.css` goes with the current home page) |
+| `src/features/<feature>/components/` | The feature's components |
+| `src/shared/` | Code used by several features: `api.ts` (API client), `ui/` (reusable presentational components) |
+| `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
 | `src/server/` | Mock API data and configuration; never imported by the app |
 | `docs/`, `dist/`, `index.html` | API contract and generated Swagger UI. Do not edit `dist/` |
 
@@ -41,6 +41,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 
 - Features: `conversations`, `messages`, `users`. Every file goes in `domain`, `data` or `components` (hooks in `components`). Create a folder only when a file goes in it.
 - `domain` imports only `domain`: no React, Next.js or `fetch`. `data` may use `domain` and `shared`. `components` may use `domain` and `shared`, never `data`, `fetch` or the API client (`src/shared/api.ts`).
+- `shared/ui` follows the same rule as `components`: no `fetch`, no API client.
 - `shared` never imports a feature. Features never import each other; pages combine them. Only tests in `src/__tests__/` import pages.
 - Relative imports inside a feature, `@/` everywhere else. No barrel `index.ts`: it can pull server code into the browser bundle.
 - ESLint enforces which layer and feature may import which. Import style, barrels, and indirect forms such as `window.fetch` or `import('react')` are checked in review. A new feature needs its zone and its name in `.eslintrc`.
@@ -52,7 +53,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 - TypeScript: no `any`, no `@ts-ignore`; reuse the types in each feature's `domain`; `import type` for types.
 - Components: one purpose each; small props; presentation separate from data access.
 - Data: components never call `fetch` directly; API calls live in the feature's `data` folder; handle loading, empty, error and success.
-- Styling: CSS Modules, mobile first, reuse existing values.
+- Styling: Tailwind utilities, mobile first, colours from the `@theme` tokens. Reuse `src/shared/ui` before writing a new component.
 - Tests: `__tests__/<Name>.spec.ts(x)` next to the code. Changed behaviour comes with a test.
 
 ## Security
