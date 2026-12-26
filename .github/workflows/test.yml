@@ -1,4 +1,4 @@
-name: Check tests with Jest
+name: Quality checks
 
 on: [push]
 
@@ -13,4 +13,13 @@ jobs:
       with:
         node-version-file: '.nvmrc'
     - run: npm ci
+      id: install
+    # Each check runs even if an earlier one failed, but not if the install did
+    - run: npm run lint
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+    - run: npm run typecheck
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
     - run: npm test
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+    - run: npm run build
+      if: ${{ !cancelled() && steps.install.outcome == 'success' }}
