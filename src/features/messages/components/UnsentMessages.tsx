@@ -42,8 +42,8 @@ export function UnsentMessagesProvider({ children }: { children: ReactNode }) {
   return (
     <UnsentMessagesContext.Provider value={value}>
       {unsentMessages.map(({ conversationId, participantName, failure }, index) => (
-        <div key={index} role="alert" className="shrink-0 border-b border-line bg-brand-soft">
-          <p className="mx-auto max-w-7xl px-4 py-2 text-sm font-semibold wrap-anywhere text-brand-stronger">
+        <div key={index} role="alert" className="shrink-0 border-b-2 border-danger bg-danger-soft">
+          <p className="mx-auto max-w-[1440px] px-4 py-2 font-bold wrap-anywhere md:px-6">
             {failure === 'uncertain'
               ? `Votre message à ${participantName} a peut-être été envoyé.`
               : `Votre message à ${participantName} n’a pas été envoyé.`}{' '}

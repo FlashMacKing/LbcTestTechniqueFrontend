@@ -3,8 +3,8 @@ import type { WriteFailure } from '@/shared/writeFailure'
 import { UserPicker } from '../UserPicker'
 
 const users = [
-  { id: 2, nickname: 'Jeremie' },
-  { id: 5, nickname: 'Camille' },
+  { id: 2, nickname: 'Jeremie', hasConversation: true },
+  { id: 5, nickname: 'Camille', hasConversation: false },
 ]
 const onSelect = jest.fn<Promise<WriteFailure | null>, [number]>()
 const getButton = (name: RegExp) => screen.getByRole('button', { name })
@@ -12,12 +12,33 @@ const getButton = (name: RegExp) => screen.getByRole('button', { name })
 beforeEach(() => onSelect.mockReset())
 
 describe('UserPicker', () => {
-  it('lists the users as buttons', () => {
+  it('separates the first conversations from the others', () => {
     render(<UserPicker users={users} onSelect={onSelect} />)
 
-    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
-    expect(getButton(/^Jeremie$/)).toBeInTheDocument()
-    expect(getButton(/^Camille$/)).toBeInTheDocument()
+    const getSection = (name: string) => within(screen.getByRole('region', { name }))
+    expect(getSection('Première conversation').getAllByRole('button')).toEqual([getButton(/^Camille\s*Commencer à écrire$/)])
+    expect(getSection('Vous vous parlez déjà').getAllByRole('button')).toEqual([
+      getButton(/^Jeremie\s*Reprendre la conversation$/),
+    ])
+  })
+
+  it('finds a person by name', () => {
+    render(<UserPicker users={users} onSelect={onSelect} />)
+    const search = (value: string) =>
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Nom de la personne' }), { target: { value } })
+
+    search('jér')
+    expect(screen.getAllByRole('button')).toEqual([getButton(/^Jeremie/)])
+    expect(screen.queryByRole('region', { name: 'Première conversation' })).not.toBeInTheDocument()
+
+    expect(screen.getByRole('status')).toHaveTextContent('1 personne trouvée')
+
+    search('e')
+    expect(screen.getByRole('status')).toHaveTextContent('2 personnes trouvées')
+
+    search('zoé')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Personne ne porte ce nom.')
   })
 
   it('opens one conversation, however many clicks, and shows the progress', async () => {

@@ -15,19 +15,20 @@ const parseSentMessage = (data: unknown): DisplayedMessage | null => {
   }
 
   const fields: Partial<Record<keyof DisplayedMessage, unknown>> = data.message
-  const { id, isMine, body, dateTime, dateLabel } = fields
+  const { id, isMine, body, dateTime, dayLabel, timeLabel } = fields
 
   if (
     !isPositiveInteger(id) ||
     typeof isMine !== 'boolean' ||
     typeof body !== 'string' ||
     typeof dateTime !== 'string' ||
-    typeof dateLabel !== 'string'
+    typeof dayLabel !== 'string' ||
+    typeof timeLabel !== 'string'
   ) {
     return null
   }
 
-  return { id, isMine, body, dateTime, dateLabel }
+  return { id, isMine, body, dateTime, dayLabel, timeLabel }
 }
 
 // Runs in the browser

@@ -5,3 +5,7 @@ export interface User {
 }
 
 export type UserSummary = Pick<User, 'id' | 'nickname'>
+
+export interface UserChoice extends UserSummary {
+  hasConversation: boolean
+}

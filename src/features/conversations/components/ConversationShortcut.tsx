@@ -3,7 +3,7 @@ export function ConversationShortcut() {
   return (
     <a
       href="#conversation-title"
-      className="sr-only rounded-full bg-white text-sm font-semibold text-brand-strong focus:not-sr-only focus:absolute focus:inset-y-1 focus:right-1 focus:flex focus:items-center focus:px-5"
+      className="sr-only rounded-[28px] bg-action text-sm font-bold text-white focus:not-sr-only focus:absolute focus:inset-y-2 focus:right-2 focus:z-10 focus:flex focus:items-center focus:px-5"
     >
       Aller à la conversation
     </a>

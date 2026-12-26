@@ -63,7 +63,8 @@ describe('POST /api/conversations/[id]/messages', () => {
         isMine: true,
         body: 'Bonjour',
         dateTime: '2021-07-07T09:04:27.000Z',
-        dateLabel: '7 juillet 2021 à 11:04',
+        dayLabel: 'aujourd’hui',
+        timeLabel: '11:04',
       },
     })
     expect(getWrites()).toHaveLength(1)

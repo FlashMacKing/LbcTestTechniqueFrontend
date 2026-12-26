@@ -9,6 +9,7 @@ import { reportApiError } from '@/shared/api'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { ButtonLink } from '@/shared/ui/ButtonLink'
+import { Card } from '@/shared/ui/Card'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
 
 type HomePageProps =
@@ -56,26 +57,28 @@ function HomeContent(props: HomePageProps) {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-6">
-      <h1 className="mb-6 text-2xl font-bold">Mes conversations</h1>
-      {props.status === 'error' ? (
-        <StatusMessage
-          variant="error"
-          title="Vos conversations sont indisponibles"
-          description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
-          action={
-            <form action="/" method="get">
-              <Button type="submit">Réessayer</Button>
-            </form>
-          }
-        />
-      ) : (
-        <StatusMessage
-          variant="empty"
-          title="Aucune conversation"
-          description="Vos échanges avec les autres utilisateurs apparaîtront ici."
-          action={<ButtonLink href="/conversations/new">Nouvelle conversation</ButtonLink>}
-        />
-      )}
+      <h1 className="mb-4 text-2xl font-extrabold">Messages</h1>
+      <Card>
+        {props.status === 'error' ? (
+          <StatusMessage
+            variant="error"
+            title="Vos conversations sont indisponibles"
+            description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
+            action={
+              <form action="/" method="get">
+                <Button type="submit">Réessayer</Button>
+              </form>
+            }
+          />
+        ) : (
+          <StatusMessage
+            variant="empty"
+            title="Aucune conversation"
+            description="Vos échanges avec les autres utilisateurs apparaîtront ici."
+            action={<ButtonLink href="/conversations/new">Nouvelle conversation</ButtonLink>}
+          />
+        )}
+      </Card>
     </main>
   )
 }
@@ -84,7 +87,7 @@ export default function HomePage(props: HomePageProps) {
   return (
     <>
       <Head>
-        <title>Mes conversations - leboncoin</title>
+        <title>Messages - leboncoin</title>
         <meta name="description" content="Retrouvez vos échanges avec les autres utilisateurs de leboncoin." />
       </Head>
 

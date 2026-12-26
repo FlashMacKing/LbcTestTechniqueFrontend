@@ -23,23 +23,29 @@ const loadDateModule = (serverTimeZone: string): DateModule => {
 }
 
 describe.each(['America/Los_Angeles', 'Pacific/Auckland'])('on a server in %s', (serverTimeZone) => {
-  const { formatDate, formatDateTime, toIsoDate } = loadDateModule(serverTimeZone)
+  const { formatDay, formatRecentDate, formatTime, toIsoDate } = loadDateModule(serverTimeZone)
+  // 11:00 in Paris
+  const now = toTimestamp('2021-12-24T10:00:00Z')
 
   it.each([
-    ['2021-07-07T09:04:27Z', '7 juillet 2021'],
-    ['2021-07-07T22:30:00Z', '8 juillet 2021'],
-    ['2021-12-31T22:59:59Z', '31 décembre 2021'],
-    ['2021-12-31T23:30:00Z', '1 janvier 2022'],
-  ])('formats the date %s in Paris time as "%s"', (isoDate, label) => {
-    expect(formatDate(toTimestamp(isoDate))).toBe(label)
+    ['2021-12-24T09:04:27Z', 'aujourd’hui', 'aujourd’hui à 10:04'],
+    ['2021-12-23T23:00:00Z', 'aujourd’hui', 'aujourd’hui à 00:00'],
+    ['2021-12-23T22:59:59Z', 'hier', 'hier à 23:59'],
+    ['2021-12-22T22:59:59Z', 'mercredi 22 décembre', 'mercredi 22 décembre'],
+    ['2020-12-31T23:30:00Z', 'vendredi 1 janvier', 'vendredi 1 janvier'],
+    ['2020-12-31T22:30:00Z', '31 décembre 2020', '31 décembre 2020'],
+  ])('describes %s in Paris time as "%s", or "%s" in the list', (isoDate, day, recentDate) => {
+    expect(formatDay(toTimestamp(isoDate), now)).toBe(day)
+    expect(formatRecentDate(toTimestamp(isoDate), now)).toBe(recentDate)
   })
 
-  it.each([
-    ['2021-07-07T09:04:27Z', '7 juillet 2021 à 11:04'],
-    ['2021-07-07T22:30:00Z', '8 juillet 2021 à 00:30'],
-    ['2021-12-31T22:59:59Z', '31 décembre 2021 à 23:59'],
-  ])('formats the date and time %s in Paris time as "%s"', (isoDate, label) => {
-    expect(formatDateTime(toTimestamp(isoDate))).toBe(label)
+  it('finds the day before when the clocks have changed', () => {
+    // 31 October 2021 lasted 25 hours in Paris
+    expect(formatDay(toTimestamp('2021-10-30T22:30:00Z'), toTimestamp('2021-10-31T23:30:00Z'))).toBe('hier')
+  })
+
+  it('formats the time in Paris time', () => {
+    expect(formatTime(toTimestamp('2021-07-07T22:30:00Z'))).toBe('00:30')
   })
 
   it('gives the machine-readable date in UTC', () => {

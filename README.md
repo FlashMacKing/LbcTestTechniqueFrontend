@@ -83,6 +83,8 @@ Everything above is the original exercise. This part explains what I built, how 
 - Send a message.
 - Start a new conversation (bonus 1). Try it with **Camille**, the sample user you have no conversation with yet. For the other people, the app opens the conversation that already exists.
 - Understand what happens when the servers crash, and try again (bonus 2).
+- Find a person by name, listen to a conversation, and use quick replies, which you can read again before sending.
+- Make the app more comfortable with the **Aa** button: text size, an easier font, more space, quick replies or not.
 
 On a computer or a tablet, the list is on the left and the conversation is on the right. On a phone, each one has its own screen.
 
@@ -137,6 +139,8 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 **The code is organised by feature** (`conversations`, `messages`, `users`). In each one, the business rules, the API calls and the components are separate. ESLint checks these limits.
 
+**The design follows leboncoin.** The colours, the shapes and the main font come from Spark, its open-source design system. I made the orange of the buttons darker, because white text on the bright one is hard to read.
+
 **There are few dependencies.** The only library I added is Tailwind CSS, for the styles. React and Next.js were enough for the data and the state.
 
 ## Safety
@@ -151,16 +155,19 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 ## Speed and accessibility
 
-- Data that can load at the same time does, and no external script or font is used.
+- Data that can load at the same time does. The app serves its own fonts, and uses no external script.
 - The list stays in place when you change conversation, with its scroll position.
 - The app can be used with the keyboard only. A shortcut goes from the list to the open conversation.
+- The comfort choices are kept in a cookie, so the page has the right text size from the first display. The cookie holds nothing else.
+- When a device asks for more contrast, the app gives it without any setting to find.
+- A conversation is only read aloud by a French voice installed on the device, because some other voices send the text to a server. Without such a voice, the button does not appear.
 - Titles, labels, errors and sent messages are written for screen readers. I have not tested the app with a real screen reader yet.
 
 ## Tests
 
 The automated tests cover the business rules, the API calls, the two routes and the pages, with a simulated network. They focus on what would hurt users most: double sending, writing in someone else's conversation, losing a text, showing a token.
 
-A few tests also run in real browsers, against the production build: Chromium at the size of a computer, and WebKit, the engine of Safari, at the size of a phone. They read a conversation, send a message, start a conversation, make the API fail, and use the app with the keyboard only. They also look for accessibility problems on each screen with axe. It finds many problems, but not all: it does not replace a test with a screen reader.
+A few tests also run in real browsers, against the production build: Chromium at the size of a computer, and WebKit, the engine of Safari, at the size of a phone. They read a conversation, send a message, start a conversation, make the API fail, and use the app with the keyboard only. They also look for accessibility problems on each screen with axe, including with the largest text on a very small phone. It finds many problems, but not all: it does not replace a test with a screen reader.
 
 ## Changes to the mock API
 

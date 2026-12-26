@@ -10,16 +10,18 @@ import {
   type ConversationSummary,
 } from '@/features/conversations/domain/conversationSummary'
 import { parseConversationId } from '@/features/conversations/domain/parseConversationId'
+import { ListenButton } from '@/features/messages/components/ListenButton'
 import { MessageForm } from '@/features/messages/components/MessageForm'
 import { useUnsentMessages } from '@/features/messages/components/UnsentMessages'
 import { MessageList } from '@/features/messages/components/MessageList'
 import { getMessages } from '@/features/messages/data/getMessages'
 import { sendMessage } from '@/features/messages/data/sendMessage'
-import { toDisplayedMessages, type DisplayedMessage } from '@/features/messages/domain/displayedMessage'
+import { addSentMessages, toDisplayedMessages, type DisplayedMessage } from '@/features/messages/domain/displayedMessage'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import { reportApiError } from '@/shared/api'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
+import { SinglePanel } from '@/shared/ui/SinglePanel'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
 
 interface ConversationContext {
@@ -129,8 +131,7 @@ function Conversation({
   const [sentMessages, setSentMessages] = useState<DisplayedMessage[]>([])
   const showLastMessage = useShowLastMessage()
   const { unsentMessages, keepUnsentMessage, forgetUnsentMessage } = useUnsentMessages()
-  // Loading the page data again also returns the messages sent from here
-  const allMessages = [...messages, ...sentMessages.filter((sent) => messages.every(({ id }) => id !== sent.id))]
+  const allMessages = addSentMessages(messages, sentMessages)
 
   const handleSend = async (body: string) => {
     const result = await sendMessage(conversationId, body)
@@ -147,7 +148,12 @@ function Conversation({
 
   return (
     <>
-      <ConversationHeader title={participantName} lastMessage={allMessages.at(-1)} />
+      <ConversationHeader
+        title={participantName}
+        hasAvatar
+        lastMessage={allMessages.at(-1)}
+        action={allMessages.length > 0 && <ListenButton messages={allMessages} participantName={participantName} />}
+      />
       {hasHiddenMessages && (
         <p className="px-4 pt-4 text-sm text-muted md:px-6">Certains messages n’ont pas pu être affichés.</p>
       )}
@@ -159,12 +165,13 @@ function Conversation({
             <StatusMessage
               variant="empty"
               title="Aucun message"
-              description={`Vos échanges avec ${participantName} apparaîtront ici.`}
+              description={`Écrivez votre premier message à ${participantName}.`}
             />
           </div>
         </div>
       )}
       <MessageForm
+        participantName={participantName}
         onSend={handleSend}
         onLeaveUnsent={(body, failure) => keepUnsentMessage({ conversationId, participantName, body, failure })}
         unsentMessage={unsentMessages.find((message) => message.conversationId === conversationId)}
@@ -177,17 +184,17 @@ function Conversation({
 function ConversationContent(props: ConversationPageProps) {
   if (props.status === 'error') {
     return (
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col outline-line xl:outline">
+      <SinglePanel>
         <ConversationHeader title="Conversation" />
         <UnavailableConversation />
-      </main>
+      </SinglePanel>
     )
   }
 
   if (props.status === 'messages-error') {
     return (
       <>
-        <ConversationHeader title={props.participantName} />
+        <ConversationHeader title={props.participantName} hasAvatar />
         <UnavailableConversation />
       </>
     )
@@ -202,6 +209,8 @@ function ConversationContent(props: ConversationPageProps) {
     />
   )
 }
+
+ConversationPage.hasOwnMobileHeader = true
 
 export default function ConversationPage(props: ConversationPageProps) {
   const title = props.status === 'error' ? 'Conversation' : `Conversation avec ${props.participantName}`

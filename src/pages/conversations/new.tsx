@@ -1,19 +1,21 @@
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import type { ReactElement } from 'react'
-import { ConversationHeader } from '@/features/conversations/components/ConversationHeader'
+import type { ReactElement, ReactNode } from 'react'
+import { BackLink } from '@/features/conversations/components/BackLink'
 import { ConversationsLayout } from '@/features/conversations/components/ConversationsLayout'
 import { getConversations } from '@/features/conversations/data/getConversations'
 import { openConversation } from '@/features/conversations/data/openConversation'
+import { findConversationWith } from '@/features/conversations/domain/findConversationWith'
 import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
 import { UserPicker } from '@/features/users/components/UserPicker'
 import { getUsers } from '@/features/users/data/getUsers'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
-import type { UserSummary } from '@/features/users/domain/user'
+import type { UserChoice } from '@/features/users/domain/user'
 import { reportApiError } from '@/shared/api'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
+import { SinglePanel } from '@/shared/ui/SinglePanel'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
 import { useIsMounted } from '@/shared/useIsMounted'
 
@@ -23,7 +25,7 @@ interface ListContext {
 }
 
 type NewConversationPageProps =
-  | ({ status: 'success'; users: UserSummary[] } & ListContext)
+  | ({ status: 'success'; users: UserChoice[] } & ListContext)
   | ({ status: 'users-error' } & ListContext)
   | { status: 'error' }
 
@@ -63,39 +65,63 @@ export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = 
     console.warn('Malformed users hidden:', rejectedUsers)
   }
 
-  return { props: { status: 'success', ...context, users: users.filter(({ id }) => id !== userId) } }
+  const userChoices = users
+    .filter(({ id }) => id !== userId)
+    .map((user) => ({ ...user, hasConversation: findConversationWith(conversations, userId, user.id) !== undefined }))
+
+  return { props: { status: 'success', ...context, users: userChoices } }
 }
 
 function Unavailable({ title }: { title: string }) {
   return (
-    <div className="m-auto w-full max-w-2xl px-4 py-6 md:px-6">
-      <StatusMessage
-        variant="error"
-        title={title}
-        description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
-        action={
-          <form method="get">
-            <Button type="submit">Réessayer</Button>
-          </form>
-        }
-      />
-    </div>
+    <StatusMessage
+      variant="error"
+      title={title}
+      description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
+      action={
+        <form method="get">
+          <Button type="submit">Réessayer</Button>
+        </form>
+      }
+    />
   )
 }
 
-function UserChoice({ users }: { users: UserSummary[] }) {
+// The title scrolls with the people: on a phone, only the bar at the top stays
+function NewConversation({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div className="shrink-0 border-b border-line px-3 py-2.5 md:hidden">
+        <BackLink />
+      </div>
+      {/* relative keeps the sr-only text inside the scrollable area */}
+      <div className="relative min-h-48 flex-1 overflow-y-auto px-4 py-5 focus-visible:-outline-offset-3 md:p-6">
+        <div className="flex max-w-[640px] flex-col gap-5.5">
+          <h1
+            id="conversation-title"
+            tabIndex={-1}
+            className="w-fit text-2xl font-extrabold focus-visible:outline-offset-0"
+          >
+            À qui voulez-vous écrire{'\u00a0'}?
+          </h1>
+          {children}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function UserSelection({ users }: { users: UserChoice[] }) {
   const router = useRouter()
   const isMountedRef = useIsMounted()
 
   if (users.length === 0) {
     return (
-      <div className="m-auto w-full max-w-2xl px-4 py-6 md:px-6">
-        <StatusMessage
-          variant="empty"
-          title="Aucun utilisateur disponible"
-          description="Il n’y a personne à qui écrire pour le moment."
-        />
-      </div>
+      <StatusMessage
+        variant="empty"
+        title="Aucun utilisateur disponible"
+        description="Il n’y a personne à qui écrire pour le moment."
+      />
     )
   }
 
@@ -114,38 +140,32 @@ function UserChoice({ users }: { users: UserSummary[] }) {
     return null
   }
 
-  return (
-    // relative keeps the sr-only text inside the scrollable area
-    <div className="relative min-h-48 flex-1 overflow-y-auto focus-visible:-outline-offset-2">
-      <div className="mx-auto w-full max-w-2xl px-4 py-6 md:px-6">
-        <p className="mb-4 text-muted">Choisissez la personne à qui écrire.</p>
-        <UserPicker users={users} onSelect={handleSelect} />
-      </div>
-    </div>
-  )
+  return <UserPicker users={users} onSelect={handleSelect} />
 }
 
 function NewConversationContent(props: NewConversationPageProps) {
   if (props.status === 'error') {
     return (
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col outline-line xl:outline">
-        <ConversationHeader title="Nouvelle conversation" />
-        <Unavailable title="Vos conversations sont indisponibles" />
-      </main>
+      <SinglePanel>
+        <NewConversation>
+          <Unavailable title="Vos conversations sont indisponibles" />
+        </NewConversation>
+      </SinglePanel>
     )
   }
 
   return (
-    <>
-      <ConversationHeader title="Nouvelle conversation" />
+    <NewConversation>
       {props.status === 'users-error' ? (
         <Unavailable title="Les utilisateurs sont indisponibles" />
       ) : (
-        <UserChoice users={props.users} />
+        <UserSelection users={props.users} />
       )}
-    </>
+    </NewConversation>
   )
 }
+
+NewConversationPage.hasOwnMobileHeader = true
 
 export default function NewConversationPage(props: NewConversationPageProps) {
   return (

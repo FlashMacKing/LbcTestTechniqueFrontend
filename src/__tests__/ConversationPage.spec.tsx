@@ -16,14 +16,16 @@ const mine = {
   isMine: true,
   body: 'Bonjour Jeremie',
   dateTime: '2021-07-07T06:04:09.000Z',
-  dateLabel: '7 juillet 2021 à 08:04',
+  dayLabel: '7 juillet 2021',
+  timeLabel: '08:04',
 }
 const theirs = {
   id: 3,
   isMine: false,
   body: 'Bonjour à vous',
   dateTime: '2021-07-07T09:04:27.000Z',
-  dateLabel: '7 juillet 2021 à 11:04',
+  dayLabel: '7 juillet 2021',
+  timeLabel: '11:04',
 }
 
 const context = {
@@ -45,10 +47,10 @@ const renderPage = (props: PageProps) => render(createPage(props))
 const success: SuccessProps = { status: 'success', ...context, messages: [mine, theirs], hasHiddenMessages: false }
 const renderConversation = (overrides: Partial<SuccessProps> = {}) => renderPage({ ...success, ...overrides })
 
-const getList = () => within(screen.getByRole('region', { name: 'Mes conversations' }))
+const getList = () => within(screen.getByRole('navigation', { name: 'Conversations' }))
 const getMessages = () => within(screen.getByRole('region', { name: 'Messages' }))
 
-const getField = () => screen.getByRole('textbox', { name: 'Votre message' })
+const getField = () => screen.getByRole('textbox', { name: /^Votre message à/ })
 
 const expectOnlyMainHeading = (name: string) => {
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
@@ -78,10 +80,10 @@ describe('ConversationPage', () => {
     expect(items).toHaveLength(2)
     expect(within(items[0]).getByText('Vous')).toBeInTheDocument()
     expect(within(items[0]).getByText('Bonjour Jeremie')).toBeInTheDocument()
-    expect(within(items[0]).getByText('7 juillet 2021 à 08:04')).toHaveAttribute('dateTime', mine.dateTime)
+    expect(within(items[0]).getByText('08:04')).toHaveAttribute('dateTime', mine.dateTime)
     expect(within(items[1]).getByText('Jeremie')).toBeInTheDocument()
     expect(within(items[1]).getByText('Bonjour à vous')).toBeInTheDocument()
-    expect(within(items[1]).getByText('7 juillet 2021 à 11:04')).toHaveAttribute('dateTime', theirs.dateTime)
+    expect(within(items[1]).getByText('11:04')).toHaveAttribute('dateTime', theirs.dateTime)
     expect(screen.queryByText(hiddenNotice)).not.toBeInTheDocument()
   })
 
@@ -101,7 +103,7 @@ describe('ConversationPage', () => {
   it('gives the date of the last message', () => {
     renderConversation()
 
-    expect(screen.getByText(/^Dernier message le/)).toHaveTextContent('Dernier message le 7 juillet 2021 à 11:04')
+    expect(screen.getByText(/^Dernier message/).parentElement).toHaveTextContent('Dernier message : 7 juillet 2021 à 11:04')
   })
 
   it('lets the keyboard reach the messages to scroll them', () => {
@@ -154,7 +156,7 @@ describe('ConversationPage', () => {
     expectOnlyMainHeading('Jeremie')
     expectBackLink()
     expect(screen.getByRole('heading', { level: 2, name: 'Aucun message' })).toBeInTheDocument()
-    expect(screen.getByText('Vos échanges avec Jeremie apparaîtront ici.')).toBeInTheDocument()
+    expect(screen.getByText('Écrivez votre premier message à Jeremie.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Messages' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Dernier message/)).not.toBeInTheDocument()
     expect(getField()).toBeInTheDocument()
@@ -184,7 +186,8 @@ describe('ConversationPage', () => {
       isMine: true,
       body: 'Toujours disponible ?',
       dateTime: '2021-07-08T09:04:27.000Z',
-      dateLabel: '8 juillet 2021 à 11:04',
+      dayLabel: '8 juillet 2021',
+      timeLabel: '11:04',
     }
     const send = async () => {
       fireEvent.change(getField(), { target: { value: sent.body } })
@@ -211,7 +214,7 @@ describe('ConversationPage', () => {
 
       expect(sendMessage).toHaveBeenCalledWith(1, sent.body)
       expectBodies(mine.body, theirs.body, sent.body)
-      expect(screen.getByText(/^Dernier message le/)).toHaveTextContent(sent.dateLabel)
+      expect(screen.getByText(/^Dernier message/).parentElement).toHaveTextContent('Dernier message : aujourd’hui à 11:04')
 
       rerender(createPage({ ...success, messages: [mine, theirs, sent] }))
       expectBodies(mine.body, theirs.body, sent.body)

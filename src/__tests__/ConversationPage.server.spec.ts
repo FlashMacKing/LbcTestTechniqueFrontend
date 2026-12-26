@@ -38,7 +38,8 @@ const first = {
   isMine: true,
   body: 'Premier',
   dateTime: '2021-07-07T06:04:09.000Z',
-  dateLabel: '7 juillet 2021 à 08:04',
+  dayLabel: '7 juillet 2021',
+  timeLabel: '08:04',
 }
 const second = { ...first, id: 2, body: 'Deuxième' }
 const third = {
@@ -46,7 +47,8 @@ const third = {
   isMine: false,
   body: 'Troisième',
   dateTime: '2021-07-07T09:04:27.000Z',
-  dateLabel: '7 juillet 2021 à 11:04',
+  dayLabel: '7 juillet 2021',
+  timeLabel: '11:04',
 }
 
 const context = {

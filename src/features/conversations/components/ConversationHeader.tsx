@@ -1,45 +1,43 @@
-import Link from 'next/link'
+import type { ReactNode } from 'react'
+import { Avatar } from '@/shared/ui/Avatar'
+import { BackLink } from './BackLink'
 
 interface ConversationHeaderProps {
   title: string
-  lastMessage?: { dateTime: string; dateLabel: string }
+  // The title is the name of a person
+  hasAvatar?: boolean
+  lastMessage?: { dateTime: string; dayLabel: string; timeLabel: string }
+  action?: ReactNode
 }
 
-export function ConversationHeader({ title, lastMessage }: ConversationHeaderProps) {
+export function ConversationHeader({ title, hasAvatar = false, lastMessage, action }: ConversationHeaderProps) {
   return (
-    <div className="flex min-h-17 shrink-0 items-center gap-2 border-b border-line bg-white px-4 py-2 md:px-6">
-      <Link
-        href="/"
-        className="-ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-brand-strong transition-[background-color] hover:bg-brand-soft md:hidden"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="size-6"
-        >
-          <path d="m15 18-6-6 6-6" />
-        </svg>
-        <span className="sr-only">Retour à mes conversations</span>
-      </Link>
-      <div className="min-w-0">
+    <div className="flex min-h-19 shrink-0 items-center gap-2.5 border-b border-line bg-white px-3 py-2.5 md:gap-3.5 md:rounded-t-2xl md:px-6">
+      <BackLink />
+      {/* The name needs the room on the smallest screens */}
+      {hasAvatar && (
+        <div className="max-[22.5rem]:hidden">
+          <Avatar name={title} />
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
         <h1
           id="conversation-title"
           tabIndex={-1}
-          className="w-fit text-lg font-bold wrap-anywhere focus-visible:outline-offset-0"
+          className="line-clamp-4 w-fit text-xl font-extrabold wrap-anywhere focus-visible:outline-offset-0"
         >
           {title}
         </h1>
         {lastMessage && (
-          <p className="hidden text-sm text-muted md:block">
-            Dernier message le <time dateTime={lastMessage.dateTime}>{lastMessage.dateLabel}</time>
+          <p className="text-sm text-muted">
+            <span className="max-md:sr-only">{'Dernier message\u00a0: '}</span>
+            <time dateTime={lastMessage.dateTime} className="max-md:block max-md:first-letter:uppercase">
+              {lastMessage.dayLabel} à {lastMessage.timeLabel}
+            </time>
           </p>
         )}
       </div>
+      {action}
     </div>
   )
 }

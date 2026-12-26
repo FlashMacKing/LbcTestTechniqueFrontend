@@ -31,7 +31,7 @@ const conversation = (conversationId: number, participantName: string) => ({
     conversationId,
     participantName,
     messages: [
-      { id: 1, isMine: false, body: 'Bonjour', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021 à 08:04' },
+      { id: 1, isMine: false, body: 'Bonjour', dateTime: '2021-07-07T06:04:09.000Z', dayLabel: '7 juillet 2021', timeLabel: '08:04' },
     ],
     hasHiddenMessages: false,
   },
@@ -48,6 +48,14 @@ describe('App', () => {
     const header = within(screen.getByRole('banner'))
     expect(header.getByRole('link', { name: 'leboncoin, accueil' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('main')).toHaveTextContent('Contenu')
+  })
+
+  it('leaves the whole screen of a phone to an open conversation', () => {
+    const { rerender } = render(<App {...toAppProps(conversation(3, 'Elodie'))} />)
+    expect(screen.getByRole('banner')).toHaveClass('max-md:invisible')
+
+    rerender(<App {...toAppProps({ Component: HomePage, pageProps: { status: 'success', ...list } })} />)
+    expect(screen.getByRole('banner')).not.toHaveClass('max-md:invisible')
   })
 
   it('announces a slow navigation on every page', () => {
@@ -84,17 +92,17 @@ describe('App', () => {
     expect(row).toHaveFocus()
     expect(getMessages()).not.toBe(elodieMessages)
 
-    const users = [{ id: 5, nickname: 'Camille' }]
+    const users = [{ id: 5, nickname: 'Camille', hasConversation: false }]
     rerender(
       <App {...toAppProps({ Component: NewConversationPage, pageProps: { status: 'success', ...list, users } })} />,
     )
     expect(getRow()).toBe(row)
     expect(row).toHaveFocus()
-    expect(screen.getByRole('button', { name: 'Camille' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Camille/ })).toBeInTheDocument()
   })
 
   describe('when a message fails and the user leaves its conversation', () => {
-    const getField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Votre message' })
+    const getField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /^Votre message/ })
     const elodie = <App {...toAppProps(conversation(3, 'Elodie'))} />
     const jeremie = <App {...toAppProps(conversation(1, 'Jeremie'))} />
     type Result = Awaited<ReturnType<typeof sendMessage>>
@@ -162,10 +170,10 @@ describe('App', () => {
       rerender(elodie)
       await answer({
         ok: true,
-        message: { id: 9, isMine: true, body: 'Toujours disponible ?', dateTime: '2021-07-08T06:00:00.000Z', dateLabel: '8 juillet 2021 à 08:00' },
+        message: { id: 9, isMine: true, body: 'Toujours disponible ?', dateTime: '2021-07-08T06:00:00.000Z', dayLabel: '8 juillet 2021', timeLabel: '08:00' },
       })
 
-      expect(screen.queryByText(/Votre message à/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Retrouver le message' })).not.toBeInTheDocument()
       expect(getField()).toHaveValue('')
     })
   })

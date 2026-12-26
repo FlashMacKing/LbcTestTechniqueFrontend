@@ -16,16 +16,16 @@ const context = {
   ],
   hasHiddenConversations: false,
 }
-const users = [{ id: 5, nickname: 'Camille' }]
+const users = [{ id: 5, nickname: 'Camille', hasConversation: false }]
 
 const renderPage = (props: ComponentProps<typeof NewConversationPage>) =>
   render(NewConversationPage.getLayout(<NewConversationPage {...props} />, props))
-const getList = () => within(screen.getByRole('region', { name: 'Mes conversations' }))
-const selectCamille = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Camille' })))
+const getList = () => within(screen.getByRole('navigation', { name: 'Conversations' }))
+const selectCamille = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Camille/ })))
 
 const expectOnlyMainHeading = () => {
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-  expect(screen.getByRole('heading', { level: 1, name: 'Nouvelle conversation' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: /^À qui voulez-vous écrire/ })).toBeInTheDocument()
 }
 
 const expectRetry = (title: string) => {
@@ -48,7 +48,6 @@ describe('NewConversationPage', () => {
     expect(document.title).toBe('Nouvelle conversation - leboncoin')
     expectOnlyMainHeading()
     expect(screen.getByRole('link', { name: 'Retour à mes conversations' })).toHaveAttribute('href', '/')
-    expect(screen.getByText('Choisissez la personne à qui écrire.')).toBeInTheDocument()
     expect(getList().getByRole('link', { name: /^Jeremie/ })).not.toHaveAttribute('aria-current')
   })
 
@@ -96,7 +95,7 @@ describe('NewConversationPage', () => {
     renderPage({ status: 'success', conversations: [], hasHiddenConversations: false, users })
 
     expect(getList().getByText('Aucune conversation')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Camille' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Camille/ })).toBeInTheDocument()
   })
 
   it('explains that there is nobody to write to', () => {

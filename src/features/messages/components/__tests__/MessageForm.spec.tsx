@@ -4,8 +4,11 @@ import { MessageForm } from '../MessageForm'
 
 const onSend = jest.fn<Promise<WriteFailure | null>, [string]>()
 
-const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Votre message' })
-const button = () => screen.getByRole('button')
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Votre message à Jeremie' })
+const button = () => screen.getByRole('button', { name: /^(Envoyer|Envoi…|Réessayer l’envoi)$/ })
+const help = 'Entrée pour envoyer, Maj + Entrée pour aller à la ligne.'
+const expectErrorOnField = () =>
+  expect(field()).toHaveAccessibleDescription(`${screen.getByRole('alert').textContent?.replace(/ +/g, ' ').trim()} ${help}`)
 const type = (value: string) => fireEvent.change(field(), { target: { value } })
 const submit = () => act(async () => void fireEvent.click(button()))
 
@@ -28,7 +31,7 @@ beforeEach(() => {
 
 describe('MessageForm', () => {
   it('sends the trimmed text, then empties and focuses the field and announces the success', async () => {
-    render(<MessageForm onSend={onSend} />)
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
     type('  Bonjour\nJeremie  ')
 
     await submit()
@@ -42,7 +45,7 @@ describe('MessageForm', () => {
 
   it('sends once and keeps the text visible while the answer is awaited', async () => {
     const answer = pendingSend()
-    render(<MessageForm onSend={onSend} />)
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
     type('Bonjour')
     button().focus()
 
@@ -78,7 +81,7 @@ describe('MessageForm', () => {
     }
 
     it('sends the message without adding a line', async () => {
-      render(<MessageForm onSend={onSend} />)
+      render(<MessageForm participantName="Jeremie" onSend={onSend} />)
       type('Bonjour')
       let isPrevented = false
 
@@ -96,7 +99,7 @@ describe('MessageForm', () => {
       ['confirms a word being composed in Safari', { keyCode: 229 }, false],
       ['does nothing when it stays down', { repeat: true }, true],
     ])('%s', (_case, init, expectedPrevented) => {
-      render(<MessageForm onSend={onSend} />)
+      render(<MessageForm participantName="Jeremie" onSend={onSend} />)
       type('Bonjour')
 
       expect(pressEnter(init)).toBe(expectedPrevented)
@@ -108,40 +111,40 @@ describe('MessageForm', () => {
     ['an empty', '  \n', /^Écrivez un message avant de l’envoyer\.$/],
     ['a too long', 'a'.repeat(2001), /^Votre message est trop long\s: 2000 caractères maximum\.$/],
   ])('explains why %s message is not sent', async (_case, text, expected) => {
-    render(<MessageForm onSend={onSend} />)
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
     type(text)
 
     await submit()
 
     expect(onSend).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent(expected)
-    expect(field()).toHaveAccessibleDescription(expected)
+    expectErrorOnField()
     expect(field()).toBeInvalid()
     expect(field()).toHaveFocus()
     expect(field()).toHaveValue(text)
   })
 
   it.each<[WriteFailure, RegExp]>([
-    ['unavailable', /^Message non envoyé à cause d’un problème technique\. Votre texte est conservé/],
+    ['unavailable', /^Message non envoyé à cause d’un problème technique\. Votre texte est gardé ci-dessous/],
     ['uncertain', /^Votre message a peut-être été envoyé\. Vérifiez la conversation avant de le renvoyer\./],
     ['not-found', /^Cette conversation n’est plus disponible\.$/],
     ['invalid', /^Ce message ne peut pas être envoyé\.$/],
   ])('keeps the text and explains the failure "%s"', async (failure, expected) => {
     onSend.mockResolvedValue(failure)
-    render(<MessageForm onSend={onSend} />)
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
     type(' Mon texte ')
 
     await submit()
 
     expect(screen.getByRole('alert')).toHaveTextContent(expected)
-    expect(field()).toHaveAccessibleDescription(expected)
+    expectErrorOnField()
     expect(field()).toHaveValue(' Mon texte ')
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
 
   it('never calls an uncertain message unsent, and lets the user check without losing the text', async () => {
     onSend.mockResolvedValue('uncertain')
-    render(<MessageForm onSend={onSend} />)
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
     type('Bonjour')
 
     await submit()
@@ -151,16 +154,74 @@ describe('MessageForm', () => {
     expect(within(alert).getByRole('link', { name: 'Vérifier dans un nouvel onglet' })).toHaveAttribute('target', '_blank')
   })
 
+  it('offers to try again only when the message was certainly not sent', async () => {
+    onSend.mockResolvedValueOnce('unavailable').mockResolvedValueOnce('uncertain')
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
+    type('Bonjour')
+
+    await submit()
+    expect(button()).toHaveTextContent('Réessayer l’envoi')
+    await submit()
+    expect(button()).toHaveTextContent('Envoyer')
+  })
+
+  describe('the quick replies', () => {
+    const replies = () => screen.queryByRole('group', { name: 'Réponses rapides, à relire avant l’envoi' })
+    const pick = (text: string) => fireEvent.click(screen.getByText(text))
+
+    it('fill the field for review, without sending', () => {
+      render(<MessageForm participantName="Jeremie" onSend={onSend} />)
+
+      pick('Oui, toujours disponible')
+
+      expect(field()).toHaveValue('Oui, toujours disponible.')
+      expect(field()).toHaveFocus()
+      expect(onSend).not.toHaveBeenCalled()
+    })
+
+    it('keep the text already typed, and are not added twice in a row', () => {
+      render(<MessageForm participantName="Jeremie" onSend={onSend} />)
+      type('Bonjour !\n')
+
+      pick('Oui, toujours disponible')
+      pick('Oui, toujours disponible')
+
+      expect(field()).toHaveValue('Bonjour ! Oui, toujours disponible.')
+    })
+
+    it('help someone who tried to send an empty message', async () => {
+      render(<MessageForm participantName="Jeremie" onSend={onSend} />)
+      await submit()
+      expect(screen.getByRole('alert')).toHaveTextContent('Écrivez un message')
+
+      pick('Oui, toujours disponible')
+
+      expect(screen.getByRole('alert')).toBeEmptyDOMElement()
+      expect(field()).toBeValid()
+    })
+
+    it('make room for a failure', async () => {
+      onSend.mockResolvedValue('unavailable')
+      render(<MessageForm participantName="Jeremie" onSend={onSend} />)
+      expect(replies()).toBeInTheDocument()
+      type('Bonjour')
+
+      await submit()
+
+      expect(replies()).not.toBeInTheDocument()
+    })
+  })
+
   it('removes the error once the message is sent', async () => {
     onSend.mockResolvedValueOnce('unavailable')
-    render(<MessageForm onSend={onSend} />)
+    render(<MessageForm participantName="Jeremie" onSend={onSend} />)
     type('Bonjour')
     await submit()
 
     await submit()
 
     expect(screen.getByRole('alert')).toBeEmptyDOMElement()
-    expect(field()).not.toHaveAccessibleDescription()
+    expect(field()).toHaveAccessibleDescription(help)
     expect(field()).toHaveValue('')
   })
 })

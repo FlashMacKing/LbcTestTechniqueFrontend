@@ -1,4 +1,4 @@
-import { toDisplayedMessages } from '../displayedMessage'
+import { addSentMessages, groupByDay, toDisplayedMessages } from '../displayedMessage'
 import type { Message } from '../message'
 
 const createMessage = (overrides: Partial<Message> = {}): Message => ({
@@ -18,7 +18,8 @@ describe('toDisplayedMessages', () => {
         isMine: true,
         body: 'Bonjour',
         dateTime: '2021-07-07T09:04:27.000Z',
-        dateLabel: '7 juillet 2021 à 11:04',
+        dayLabel: '7 juillet 2021',
+        timeLabel: '11:04',
       },
     ])
   })
@@ -43,5 +44,42 @@ describe('toDisplayedMessages', () => {
 
     expect(toDisplayedMessages(messages, 1).map(({ id }) => id)).toEqual([5, 2, 3, 4])
     expect(messages.map(({ id }) => id)).toEqual([4, 3, 5, 2])
+  })
+})
+
+describe('groupByDay', () => {
+  it('keeps the messages of a same day together, in order', () => {
+    const messages = toDisplayedMessages(
+      [
+        createMessage({ id: 1, timestamp: 1625648667 }),
+        createMessage({ id: 2, timestamp: 1625648700 }),
+        createMessage({ id: 3, timestamp: 1625748667 }),
+      ],
+      1,
+    )
+
+    expect(groupByDay(messages)).toEqual([
+      { dayLabel: '7 juillet 2021', messages: messages.slice(0, 2) },
+      { dayLabel: '8 juillet 2021', messages: messages.slice(2) },
+    ])
+    expect(groupByDay([])).toEqual([])
+  })
+})
+
+describe('addSentMessages', () => {
+  // 23:50 then 00:10 in Paris
+  const evening = { id: 1, isMine: false, body: 'Bonsoir', dateTime: '2021-07-07T21:50:00.000Z', dayLabel: 'aujourd’hui', timeLabel: '23:50' }
+  const night = { id: 2, isMine: true, body: 'Bonne nuit', dateTime: '2021-07-07T22:10:00.000Z', dayLabel: 'aujourd’hui', timeLabel: '00:10' }
+
+  it('changes nothing when no message was sent, or when the page data already has it', () => {
+    expect(addSentMessages([evening], [])).toEqual([evening])
+    expect(addSentMessages([evening, night], [night])).toEqual([evening, night])
+  })
+
+  it('separates the days when a message is sent after midnight', () => {
+    expect(groupByDay(addSentMessages([evening], [night]))).toEqual([
+      { dayLabel: 'hier', messages: [{ ...evening, dayLabel: 'hier' }] },
+      { dayLabel: 'aujourd’hui', messages: [night] },
+    ])
   })
 })
