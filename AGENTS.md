@@ -1,0 +1,66 @@
+# Shared project rules
+
+Rules for every agent working in this repository. Detailed guidance lives in `.claude/skills/`; the delegation and Git procedure live in `CLAUDE.md`.
+
+These facts describe the project when this file was written. If the code disagrees, trust the code and report the difference.
+
+## Project
+
+A messaging interface for leboncoin users: list conversations, read one, send messages, on mobile and desktop. The requirements are in `README.md`, the wireframes in `sketches/`.
+
+- Next.js 15 with the **Pages Router**, React 19, TypeScript in strict mode, locale `fr`
+- CSS Modules; no UI library
+- Mock REST API with JSON Server; no database, no real backend
+- Jest and Testing Library; no Playwright. ESLint; no Prettier
+- npm, Node 22 (`.nvmrc`)
+
+## Commands
+
+| Purpose | Command |
+|---|---|
+| App, port 3000 | `npm run dev` |
+| Mock API, port 3005 | `npm run start-server` |
+| Tests, lint, build | `npm test`, `npm run lint`, `npm run build` |
+
+The type check and its known baseline are described in the `testing-code-review` skill.
+
+## File organisation
+
+| Path | Content |
+|---|---|
+| `src/pages/` | Routes only |
+| `src/components/` | Components, grouped by feature when a feature has several |
+| `src/styles/` | CSS Modules and `globals.css` |
+| `src/types/` | Data models shared with the API |
+| `src/utils/` | Pure functions |
+| `src/server/` | Mock API data and configuration; never imported by the app |
+| `docs/`, `dist/`, `index.html` | API contract and generated Swagger UI. Do not edit `dist/` |
+
+## Conventions
+
+- Components and their files: `PascalCase`. Functions, hooks (`useX`) and utilities: `camelCase`. Folders and routes: `kebab-case`.
+- Style in `src`: two spaces, single quotes, no semicolons. Follow the file you are editing.
+- TypeScript: no `any`, no `@ts-ignore`; reuse `src/types`; `import type` for types.
+- Components: one purpose each; small props; presentation separate from data access.
+- Data: components never call `fetch` directly; one data access module; handle loading, empty, error and success.
+- Styling: CSS Modules, mobile first, reuse existing values.
+- Tests: `__tests__/<Name>.spec.ts(x)` next to the code. Changed behaviour comes with a test.
+
+## Security
+
+- No secret, credential or user `token` in the browser, the logs or a commit.
+- Validate user input and API responses. Never render user content as HTML.
+
+## Git
+
+- One task = one branch = one pull request.
+- Never commit to or push to `main` or `develop`. Never merge, deploy, delete a branch or rewrite shared history.
+- Never discard, stash or commit changes the user made.
+- Conventional Commits: `feat:`, `fix:`, `ui:`, `refactor:`, `chore:`.
+
+## Scope
+
+- Read existing code before creating anything, and reuse it.
+- Change only what the task needs: no unrelated refactoring, renaming or formatting.
+- Add a dependency only with a justification in the plan and the pull request.
+- Report results truthfully: a check that was not run is "not run", never "passed".
