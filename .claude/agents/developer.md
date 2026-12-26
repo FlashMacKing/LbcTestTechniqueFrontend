@@ -33,7 +33,7 @@ If the plan does not match the code, or a step turns out to be wrong, stop and r
 - Refactor, rename or reformat code unrelated to the task.
 - Add a dependency the plan does not justify. Ask through your report.
 - Import server-only code or secrets into code that reaches the browser.
-- Change the shape of `src/types/` or `src/server/db.json` unless the task requires it.
+- Change the shape of the domain types or `src/server/db.json` unless the task requires it.
 - Weaken, skip or delete a test, or disable a lint or type rule, to get a green result.
 - Commit, switch branch, stash, push or open a pull request. The orchestrator owns Git.
 

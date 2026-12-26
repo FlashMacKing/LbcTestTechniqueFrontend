@@ -37,8 +37,8 @@ If `node_modules` is missing, run `npm ci`. It installs the locked versions and 
 
 ## 4. Writing tests
 
-- Place them in a `__tests__` folder next to the code, named `<Name>.spec.tsx` or `.spec.ts`. Never put them in `src/pages`: they would become routes.
-- **Unit**: pure functions in `src/utils`, including edge cases.
+- Place them in a `__tests__` folder next to the code, named `<Name>.spec.tsx` or `.spec.ts`. Never put them in `src/pages`: they would become routes. Tests that render a page go in `src/__tests__/`.
+- **Unit**: pure functions in `src/features/*/domain`, including edge cases.
 - **Integration**: render the page or feature with Testing Library and replace only the network (`global.fetch = jest.fn()`, restored after each test). Cover success, empty, failure and retry.
 - Query by role, label or text, as a user would. Use `findBy…` for asynchronous content.
 - `@testing-library/user-event` and `jest-axe` are not installed. Use `fireEvent`, and check accessibility with role queries and by hand.

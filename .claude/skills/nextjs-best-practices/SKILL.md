@@ -45,9 +45,9 @@ Do not create `src/app` as part of a feature. Moving to the App Router is a sepa
 
 ## 4. Module structure
 
-Current layout: `src/components`, `src/pages`, `src/styles`, `src/types`, `src/utils`, `src/server` (mock API only, never imported by the app).
+Folders and import rules: see "File organisation" and "Import rules" in `AGENTS.md`.
 
-- Group by feature once a feature has several components: `src/components/<feature>/`. Keep shared components directly in `src/components/`.
+- A component used by one feature goes in that feature; move it to `src/shared` when a second feature needs it.
 - Pages stay thin: get data, choose the state to show, compose components.
 - Compose with `children` and small props rather than a component with many boolean options.
 - Extract a hook when stateful logic is reused or makes a component hard to read, not by default.
@@ -55,7 +55,7 @@ Current layout: `src/components`, `src/pages`, `src/styles`, `src/types`, `src/u
 ## 5. TypeScript
 
 - `strict` is on. No `any`, no `@ts-ignore`, no `as` to silence an error. Use `unknown` and narrow it for external data.
-- Reuse and derive from `src/types` (`Message['id']`, `Pick`, `Omit`) instead of redeclaring shapes.
+- Reuse and derive from the feature's domain types (`Message['id']`, `Pick`, `Omit`) instead of redeclaring shapes.
 - Import types with `import type`.
 - Describe exclusive states with a union, for example `{ status: 'error'; message: string } | { status: 'success'; data: Message[] }`, not several booleans.
 
