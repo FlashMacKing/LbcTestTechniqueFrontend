@@ -2,24 +2,111 @@
 @import 'tailwindcss' source('../');
 @source not '../server';
 
+/* Most values come from Spark, the design system of leboncoin, darkened where the contrast needs it */
 @theme {
-  --color-brand-strong: #b84a0c; /* text, buttons, focus */
-  --color-brand-stronger: #963a08; /* button hover */
-  --color-brand-soft: #fdeee4; /* avatar background */
-  --color-canvas: #f7f7f7;
-  --color-ink: #1f1f1f;
-  --color-muted: #5f5f5f;
-  --color-line: #e5e5e5;
+  /* In pixels: the comfort menu enlarges the text, not the gaps */
+  --spacing: 4px;
+
+  --text-sm: 0.88rem;
+  --text-sm--line-height: 1.4;
+  --text-lg: 1.06rem;
+  --text-lg--line-height: 1.3;
+  --text-xl: 1.18rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.53rem;
+  --text-2xl--line-height: 1.2;
+
+  --color-page: #f4f9fe;
+  --color-ink: #152233;
+  --color-muted: #4f6076;
+  --color-line: #d0d7df; /* separators */
+  --color-control: #6c819d; /* borders of fields and buttons */
+  --color-soft: #f0f2f5; /* hover, received messages */
+  --color-brand: #ec5a13; /* too light for text */
+  --color-action: #b84a14;
+  --color-action-strong: #89380f;
+  --color-selected: #ffe9de;
+  --color-mine: #094171; /* sent messages */
+  --color-danger: #ad291f;
+  --color-danger-soft: #fbeceb;
+  --color-focus: #0000ff;
+  /* Outlines what only a background shows. The system draws it in forced colours mode */
+  --color-edge: transparent;
+  --color-avatar-orange: #ffd8c5;
+  --color-avatar-orange-ink: #89380f;
+  --color-avatar-blue: #c2e0fa;
+  --color-avatar-blue-ink: #094171;
+  --color-avatar-green: #c5e6d5;
+  --color-avatar-green-ink: #154a30;
+  --color-avatar-purple: #e9d6fa;
+  --color-avatar-purple-ink: #501782;
 }
 
+/* The fonts are loaded in _app.tsx, which sets these variables below :root */
+@theme inline {
+  --font-sans: var(--font-nunito-sans), system-ui, 'Segoe UI', sans-serif;
+  --font-readable: var(--font-atkinson), Verdana, sans-serif;
+}
+
+/* Choices of the comfort menu, see src/shared/comfort.ts */
+@custom-variant readable (html[data-font='readable'] &);
+@custom-variant quick-replies-off (html[data-quick-replies='off'] &);
+
 @layer base {
+  /* In percent, to follow the text size chosen in the browser */
+  html {
+    --gap-scale: 1;
+    color-scheme: light;
+    font-size: 106.25%;
+  }
+
+  html[data-text-size='large'] {
+    font-size: 127.5%;
+  }
+
+  html[data-text-size='x-large'] {
+    font-size: 154%;
+  }
+
+  html[data-spacing='airy'] {
+    --gap-scale: 1.7;
+  }
+
   body {
-    background: var(--color-canvas);
+    background: var(--color-page);
     color: var(--color-ink);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand-strong);
-    outline-offset: 2px;
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  /* No setting to find: a device that asks for more contrast gets it */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-page: #fff;
+      --color-ink: #000;
+      --color-muted: #000;
+      --color-line: #000;
+      --color-control: #000;
+      --color-soft: #fff;
+      --color-brand: #000;
+      --color-action: #000;
+      --color-action-strong: #000;
+      --color-selected: #fff;
+      --color-mine: #000;
+      --color-danger: #8a0010;
+      --color-danger-soft: #fff;
+      --color-edge: #000;
+      --color-avatar-orange: #fff;
+      --color-avatar-orange-ink: #000;
+      --color-avatar-blue: #fff;
+      --color-avatar-blue-ink: #000;
+      --color-avatar-green: #fff;
+      --color-avatar-green-ink: #000;
+      --color-avatar-purple: #fff;
+      --color-avatar-purple-ink: #000;
+    }
   }
 }

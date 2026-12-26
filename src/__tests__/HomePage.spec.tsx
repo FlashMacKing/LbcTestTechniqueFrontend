@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import HomePage from '../pages'
 
@@ -14,13 +14,13 @@ const placeholder = 'Sélectionnez une conversation'
 const renderPage = (props: ComponentProps<typeof HomePage>) =>
   render(HomePage.getLayout(<HomePage {...props} />, props))
 
-const getList = () => within(screen.getByRole('region', { name: 'Mes conversations' }))
+const getList = () => within(screen.getByRole('navigation', { name: 'Conversations' }))
 
 describe('HomePage', () => {
   it('lists the conversations in the order received', () => {
     renderPage({ status: 'success', conversations, hasHiddenConversations: false })
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Mes conversations' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Messages' })).toBeInTheDocument()
     const items = getList().getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(within(items[0]).getByText('Elodie')).toBeInTheDocument()
@@ -53,6 +53,25 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: 'Nouvelle conversation' })).toHaveAttribute('href', '/conversations/new')
   })
 
+  it('finds a person by name, and says how many were found', () => {
+    renderPage({ status: 'success', conversations, hasHiddenConversations: false })
+    const search = (value: string) =>
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Chercher une personne' }), { target: { value } })
+
+    search('élo')
+    expect(getList().getAllByRole('listitem')).toHaveLength(1)
+    expect(getList().getByText('Elodie')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('1 conversation trouvée')
+
+    search('zoé')
+    expect(getList().queryByRole('listitem')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Personne ne porte ce nom dans vos conversations.')
+
+    search('')
+    expect(getList().getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
   it('says when some conversations are hidden', () => {
     renderPage({ status: 'success', conversations, hasHiddenConversations: true })
 
@@ -62,7 +81,7 @@ describe('HomePage', () => {
   it('explains that there is no conversation yet', () => {
     renderPage({ status: 'success', conversations: [], hasHiddenConversations: false })
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Mes conversations' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Messages' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Aucune conversation' })).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
     expect(screen.queryByText(placeholder)).not.toBeInTheDocument()
@@ -72,7 +91,7 @@ describe('HomePage', () => {
   it('announces an error and offers to reload the page', () => {
     renderPage({ status: 'error' })
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Mes conversations' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Messages' })).toBeInTheDocument()
     expect(screen.queryByText(placeholder)).not.toBeInTheDocument()
     const alert = within(screen.getByRole('alert'))
     expect(alert.getByRole('heading', { level: 2, name: 'Vos conversations sont indisponibles' })).toBeInTheDocument()

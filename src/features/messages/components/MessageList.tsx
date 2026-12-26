@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { DisplayedMessage } from '../domain/displayedMessage'
+import { groupByDay, type DisplayedMessage } from '../domain/displayedMessage'
 import { MessageBubble } from './MessageBubble'
 
 interface MessageListProps {
@@ -20,26 +20,34 @@ export function MessageList({ messages, participantName }: MessageListProps) {
   }, [myLastMessageId])
 
   return (
-    // flex-col-reverse opens the region on the latest message; relative keeps the sr-only names inside it
+    // flex-col-reverse opens the region on the latest message
     <section
       ref={regionRef}
       aria-label="Messages"
       tabIndex={0}
-      className="relative flex min-h-48 flex-1 flex-col-reverse overflow-y-auto focus-visible:-outline-offset-2"
+      className="relative flex min-h-48 flex-1 flex-col-reverse overflow-y-auto focus-visible:-outline-offset-3"
     >
-      {/* Safari drops the list semantics of an unstyled list without this role */}
-      <ol role="list" className="flex flex-col gap-4 px-4 py-6 md:px-6">
-        {messages.map(({ id, isMine, body, dateTime, dateLabel }) => (
-          <MessageBubble
-            key={id}
-            author={isMine ? 'Vous' : participantName}
-            isMine={isMine}
-            body={body}
-            dateTime={dateTime}
-            dateLabel={dateLabel}
-          />
+      <div className="flex flex-col gap-[calc(18px*var(--gap-scale))] p-4 md:px-6 md:py-5">
+        {groupByDay(messages).map((day) => (
+          <div key={day.messages[0].id} className="flex flex-col gap-[calc(18px*var(--gap-scale))]">
+            <h2 className="text-center text-sm font-bold text-muted first-letter:uppercase">{day.dayLabel}</h2>
+            {/* Safari drops the list semantics of an unstyled list without this role */}
+            <ol role="list" className="flex flex-col gap-[calc(18px*var(--gap-scale))]">
+              {day.messages.map((message) => (
+                <MessageBubble
+                  key={message.id}
+                  author={message.isMine ? 'Vous' : participantName}
+                  isMine={message.isMine}
+                  isLast={message === lastMessage}
+                  body={message.body}
+                  dateTime={message.dateTime}
+                  timeLabel={message.timeLabel}
+                />
+              ))}
+            </ol>
+          </div>
         ))}
-      </ol>
+      </div>
     </section>
   )
 }

@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/shared/ui/Button'
+import { WarningIcon } from '@/shared/ui/icons'
 import { useIsMounted } from '@/shared/useIsMounted'
 import type { WriteFailure } from '@/shared/writeFailure'
 import { MAX_MESSAGE_LENGTH, parseMessageBody } from '../domain/messageBody'
+import { QuickReplies } from './QuickReplies'
 import type { UnsentMessage } from './UnsentMessages'
 
 interface MessageFormProps {
+  participantName: string
   onSend: (body: string) => Promise<WriteFailure | null>
   // Called with the text of a failed message when the user leaves without sending it again
   onLeaveUnsent?: (body: string, failure: WriteFailure) => void
@@ -18,17 +21,22 @@ type FormError = WriteFailure | 'empty' | 'too-long'
 
 type FormState = { status: 'idle' | 'sending' | 'sent' } | { status: 'error'; error: FormError }
 
-const errorMessages: Record<FormError, string> = {
-  empty: 'Écrivez un message avant de l’envoyer.',
-  'too-long': `Votre message est trop long\u00a0: ${MAX_MESSAGE_LENGTH} caractères maximum.`,
-  unavailable:
-    'Message non envoyé à cause d’un problème technique. Votre texte est conservé, réessayez dans quelques instants.',
-  uncertain: 'Votre message a peut-être été envoyé. Vérifiez la conversation avant de le renvoyer.',
-  'not-found': 'Cette conversation n’est plus disponible.',
-  invalid: 'Ce message ne peut pas être envoyé.',
+const errorMessages: Record<FormError, { title: string; detail?: string }> = {
+  empty: { title: 'Écrivez un message avant de l’envoyer.' },
+  'too-long': { title: `Votre message est trop long\u00a0: ${MAX_MESSAGE_LENGTH} caractères maximum.` },
+  unavailable: {
+    title: 'Message non envoyé à cause d’un problème technique.',
+    detail: 'Votre texte est gardé ci-dessous. Réessayez dans quelques instants.',
+  },
+  uncertain: {
+    title: 'Votre message a peut-être été envoyé.',
+    detail: 'Vérifiez la conversation avant de le renvoyer.',
+  },
+  'not-found': { title: 'Cette conversation n’est plus disponible.' },
+  invalid: { title: 'Ce message ne peut pas être envoyé.' },
 }
 
-export function MessageForm({ onSend, onLeaveUnsent, unsentMessage, onRestore }: MessageFormProps) {
+export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMessage, onRestore }: MessageFormProps) {
   const id = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   // A ref blocks the second click at once, before React renders the new state
@@ -77,6 +85,28 @@ export function MessageForm({ onSend, onLeaveUnsent, unsentMessage, onRestore }:
   }, [])
 
   const errorId = `${id}-error`
+  const helpId = `${id}-help`
+
+  const addReply = (text: string) => {
+    const textarea = textareaRef.current
+
+    if (!textarea || isSendingRef.current) {
+      return
+    }
+
+    // After what the user may have typed, and only once
+    if (!textarea.value.trimEnd().endsWith(text)) {
+      textarea.value = [textarea.value.trimEnd(), text].filter(Boolean).join(' ')
+    }
+
+    // The field is no longer empty
+    if (error === 'empty') {
+      setState({ status: 'idle' })
+    }
+
+    textarea.focus()
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+  }
 
   const send = async () => {
     const textarea = textareaRef.current
@@ -136,49 +166,64 @@ export function MessageForm({ onSend, onLeaveUnsent, unsentMessage, onRestore }:
   }
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-line bg-white">
-      <div className="px-4 py-3 md:px-6">
-        <div role="alert">
-          {error && (
-            <p id={errorId} className="mb-2 text-sm font-semibold text-brand-stronger">
-              {errorMessages[error]}{' '}
+    <form
+      onSubmit={handleSubmit}
+      className="flex shrink-0 flex-col gap-3 border-t border-line bg-white px-4 pt-3 pb-4.5 md:rounded-b-2xl md:px-6 md:pt-3.5"
+    >
+      {/* Always in the page, to be announced. The margin cancels the gap while it is empty */}
+      <div role="alert" className="empty:-mb-3">
+        {error && (
+          <div
+            id={errorId}
+            className="flex items-center gap-3 rounded-2xl border-2 border-danger bg-danger-soft px-4 py-3"
+          >
+            <span className="text-danger">
+              <WarningIcon />
+            </span>
+            <p>
+              <strong className="font-bold">{errorMessages[error].title}</strong> {errorMessages[error].detail}{' '}
               {error === 'uncertain' && (
                 // "?" is the current page. A new tab keeps the text typed here
-                <a href="?" target="_blank" rel="noopener" className="inline-block py-1 underline">
+                <a href="?" target="_blank" rel="noopener" className="inline-block py-1 font-bold underline">
                   Vérifier dans un nouvel onglet
                 </a>
               )}
             </p>
-          )}
-        </div>
-        <div className="flex items-end gap-3">
-          <label htmlFor={id} className="sr-only">
-            Votre message
+          </div>
+        )}
+      </div>
+      {!failure && <QuickReplies isDisabled={!isHydrated} onSelect={addReply} />}
+      <div className="flex flex-col gap-3 md:flex-row md:items-end">
+        <div className="min-w-0 flex-1">
+          <label htmlFor={id} className="mb-1.5 line-clamp-2 font-bold wrap-anywhere">
+            Votre message à {participantName}
           </label>
           {/* Without a name, a submit without JavaScript could never put the text in the address */}
           <textarea
             ref={textareaRef}
             id={id}
             rows={2}
-            placeholder="Écrivez votre message"
             enterKeyHint="send"
             readOnly={isSending}
             aria-invalid={isInvalid}
-            aria-describedby={error ? errorId : undefined}
+            aria-describedby={error ? `${errorId} ${helpId}` : helpId}
             onKeyDown={handleKeyDown}
-            className="field-sizing-content max-h-40 min-h-17 min-w-0 flex-1 resize-none rounded-2xl border border-muted bg-white px-4 py-2 wrap-anywhere placeholder:text-muted read-only:bg-canvas"
+            className="block field-sizing-content max-h-40 min-h-[calc(3em+24px)] w-full resize-none rounded-3xl border-2 border-control bg-white px-4.5 py-2.5 wrap-anywhere read-only:bg-soft"
           />
-          <Button type="submit" disabled={!isHydrated} aria-disabled={isSending}>
-            {isSending ? 'Envoi…' : 'Envoyer'}
-          </Button>
         </div>
-        <noscript>
-          <p className="mt-2 text-sm text-muted">Activez JavaScript pour envoyer un message.</p>
-        </noscript>
-        <p role="status" className="sr-only">
-          {state.status === 'sent' && 'Message envoyé.'}
-        </p>
+        <Button type="submit" disabled={!isHydrated} aria-disabled={isSending}>
+          {isSending ? 'Envoi…' : failure === 'unavailable' ? 'Réessayer l’envoi' : 'Envoyer'}
+        </Button>
       </div>
+      <p id={helpId} className="text-sm text-muted max-md:hidden">
+        Entrée pour envoyer, Maj + Entrée pour aller à la ligne.
+      </p>
+      <noscript>
+        <p className="text-sm text-muted">Activez JavaScript pour envoyer un message.</p>
+      </noscript>
+      <p role="status" className="sr-only">
+        {state.status === 'sent' && 'Message envoyé.'}
+      </p>
     </form>
   )
 }

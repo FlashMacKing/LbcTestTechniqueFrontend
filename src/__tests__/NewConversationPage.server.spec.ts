@@ -19,6 +19,7 @@ const conversations = [
 ]
 const users = [
   { id: 1, nickname: 'Thibaut', token: 'secret' },
+  { id: 2, nickname: 'Jeremie', token: 'secret' },
   { id: 5, nickname: 'Camille', token: 'secret' },
 ]
 const context = {
@@ -62,7 +63,16 @@ describe('getServerSideProps', () => {
 
     const { res, result } = await loadPage()
 
-    expect(result).toEqual({ props: { status: 'success', ...context, users: [{ id: 5, nickname: 'Camille' }] } })
+    expect(result).toEqual({
+      props: {
+        status: 'success',
+        ...context,
+        users: [
+          { id: 2, nickname: 'Jeremie', hasConversation: true },
+          { id: 5, nickname: 'Camille', hasConversation: false },
+        ],
+      },
+    })
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
   })

@@ -34,7 +34,8 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | `src/features/<feature>/domain/` | Types and pure business rules, in plain TypeScript |
 | `src/features/<feature>/data/` | API calls and response checks. `sendMessage` and `openConversation` run in the browser, the others on the server |
 | `src/features/<feature>/components/` | The feature's components |
-| `src/shared/` | Code used by several features: `api.ts` (API client, server only), `apiRoute.ts` (request checks and error answers of `pages/api`), `browserApi.ts` (POST from the browser to `pages/api`), `writeFailure.ts` (reasons a write can fail), `date.ts` (French dates), `validation.ts` (response checks), `pageResponse.ts` (headers and status of personal pages), `useIsMounted.ts` (late answers), `ui/` (reusable presentational components) |
+| `src/shared/` | Code used by several features: `api.ts` (API client, server only), `apiRoute.ts` (request checks and error answers of `pages/api`), `browserApi.ts` (POST from the browser to `pages/api`), `writeFailure.ts` (reasons a write can fail), `comfort.ts` (comfort choices: cookie and `<html>` attributes), `search.ts` (search by name), `date.ts` (French dates, such as “hier”), `validation.ts` (response checks), `pageResponse.ts` (headers and status of personal pages), `useIsMounted.ts` (late answers), `ui/` (reusable presentational components) |
+| `src/assets/fonts/` | Nunito Sans and Atkinson Hyperlegible Next, with their licences. Loaded in `_app.tsx`, never from another site |
 | `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
 | `e2e/` | Browser tests (`*.e2e.ts`), with their own mock API in memory. Never imported by the app |
 | `src/server/` | Mock API data and configuration; never imported by the app |
