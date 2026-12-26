@@ -1,0 +1,112 @@
+/** @jest-environment node */
+import type { GetServerSidePropsContext } from 'next'
+import { getServerSideProps } from '../pages/conversations/new'
+
+type Answer = () => Promise<unknown>
+
+const originalFetch = global.fetch
+const fetchMock = jest.fn()
+
+const conversations = [
+  {
+    id: 1,
+    recipientId: 2,
+    recipientNickname: 'Jeremie',
+    senderId: 1,
+    senderNickname: 'Thibaut',
+    lastMessageTimestamp: 1625637849,
+  },
+]
+const users = [
+  { id: 1, nickname: 'Thibaut', token: 'secret' },
+  { id: 5, nickname: 'Camille', token: 'secret' },
+]
+const context = {
+  conversations: [
+    { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' },
+  ],
+  hasHiddenConversations: false,
+}
+
+const json = (body: unknown): Answer => async () => Response.json(body)
+const httpError: Answer = async () => new Response('', { status: 500 })
+
+const mockApi = (answers: Partial<Record<'conversations' | 'users', Answer>> = {}) => {
+  const api = { conversations: json(conversations), users: json(users), ...answers }
+
+  fetchMock.mockImplementation((url: string) => (url.endsWith('/users') ? api.users() : api.conversations()))
+}
+
+const loadPage = async (headers = {}) => {
+  const res = { statusCode: 200, setHeader: jest.fn() }
+  const result = await getServerSideProps({ req: { headers }, res } as unknown as GetServerSidePropsContext)
+
+  return { res, result }
+}
+
+beforeEach(() => {
+  global.fetch = fetchMock
+  jest.spyOn(console, 'error').mockImplementation(() => {})
+  jest.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  global.fetch = originalFetch
+  fetchMock.mockReset()
+  jest.restoreAllMocks()
+})
+
+describe('getServerSideProps', () => {
+  it('returns the list and the other users without their token, and forbids caching', async () => {
+    mockApi()
+
+    const { res, result } = await loadPage()
+
+    expect(result).toEqual({ props: { status: 'success', ...context, users: [{ id: 5, nickname: 'Camille' }] } })
+    expect(res.statusCode).toBe(200)
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
+  })
+
+  it('loads both at the same time', async () => {
+    let releaseConversations: (response: Response) => void = () => {}
+    mockApi({
+      conversations: () =>
+        new Promise((resolve) => {
+          releaseConversations = resolve
+        }),
+    })
+
+    const page = loadPage()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    releaseConversations(Response.json(conversations))
+    await page
+  })
+
+  it('logs only the number of malformed rows', async () => {
+    mockApi({ conversations: json([...conversations, null]), users: json([...users, { id: 6, token: 'secret' }]) })
+
+    const { result } = await loadPage()
+
+    expect(result).toMatchObject({ props: { status: 'success', hasHiddenConversations: true } })
+    expect(jest.mocked(console.warn).mock.calls).toEqual([
+      [expect.stringContaining('conversations'), 1],
+      [expect.stringContaining('users'), 1],
+    ])
+  })
+
+  it.each([
+    ['conversations', { status: 'error' }],
+    ['users', { status: 'users-error', ...context }],
+  ])('says what is missing when the %s cannot be loaded', async (endpoint, props) => {
+    mockApi({ [endpoint]: httpError })
+
+    const fullLoad = await loadPage()
+    const navigation = await loadPage({ 'x-nextjs-data': '1' })
+
+    expect(fullLoad.result).toEqual({ props })
+    expect(fullLoad.res.statusCode).toBe(503)
+    expect(navigation.result).toEqual({ props })
+    expect(navigation.res.statusCode).toBe(200)
+  })
+})

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import HomePage from '../pages'
 
 const conversations = [
@@ -8,12 +9,19 @@ const conversations = [
 
 const hiddenNotice = 'Certaines conversations n’ont pas pu être affichées.'
 
+const placeholder = 'Sélectionnez une conversation'
+
+const renderPage = (props: ComponentProps<typeof HomePage>) =>
+  render(HomePage.getLayout(<HomePage {...props} />, props))
+
+const getList = () => within(screen.getByRole('region', { name: 'Mes conversations' }))
+
 describe('HomePage', () => {
   it('lists the conversations in the order received', () => {
-    render(<HomePage status="success" conversations={conversations} hasHiddenConversations={false} />)
+    renderPage({ status: 'success', conversations, hasHiddenConversations: false })
 
     expect(screen.getByRole('heading', { level: 1, name: 'Mes conversations' })).toBeInTheDocument()
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    const items = getList().getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(within(items[0]).getByText('Elodie')).toBeInTheDocument()
     expect(within(items[0]).getByText('7 juillet 2021')).toHaveAttribute('dateTime', '2021-07-07T09:04:27.000Z')
@@ -21,23 +29,51 @@ describe('HomePage', () => {
     expect(screen.queryByText(hiddenNotice)).not.toBeInTheDocument()
   })
 
-  it('says when some conversations are hidden', () => {
-    render(<HomePage status="success" conversations={conversations} hasHiddenConversations />)
+  it('opens each conversation with a single link', () => {
+    renderPage({ status: 'success', conversations, hasHiddenConversations: false })
 
-    expect(screen.getByText(hiddenNotice)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('link')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: /^Elodie\s*7 juillet 2021$/ })).toHaveAttribute('href', '/conversations/3')
+    expect(screen.getByRole('link', { name: /^Patrick\s*6 mai 2021$/ })).toHaveAttribute('href', '/conversations/2')
+  })
+
+  it('invites the user to choose a conversation, with none marked as open', () => {
+    renderPage({ status: 'success', conversations, hasHiddenConversations: false })
+
+    expect(screen.getByRole('heading', { level: 2, name: placeholder })).toBeInTheDocument()
+    screen.getAllByRole('link').forEach((link) => expect(link).not.toHaveAttribute('aria-current'))
+  })
+
+  it.each([
+    ['above the list', conversations],
+    ['from the empty state', []],
+  ])('offers to start a conversation %s', (_case, rows) => {
+    renderPage({ status: 'success', conversations: rows, hasHiddenConversations: false })
+
+    expect(screen.getByRole('link', { name: 'Nouvelle conversation' })).toHaveAttribute('href', '/conversations/new')
+  })
+
+  it('says when some conversations are hidden', () => {
+    renderPage({ status: 'success', conversations, hasHiddenConversations: true })
+
+    expect(getList().getByText(hiddenNotice)).toBeInTheDocument()
   })
 
   it('explains that there is no conversation yet', () => {
-    render(<HomePage status="success" conversations={[]} hasHiddenConversations={false} />)
+    renderPage({ status: 'success', conversations: [], hasHiddenConversations: false })
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Mes conversations' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Aucune conversation' })).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    expect(screen.queryByText(placeholder)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('announces an error and offers to reload the page', () => {
-    render(<HomePage status="error" />)
+    renderPage({ status: 'error' })
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Mes conversations' })).toBeInTheDocument()
+    expect(screen.queryByText(placeholder)).not.toBeInTheDocument()
     const alert = within(screen.getByRole('alert'))
     expect(alert.getByRole('heading', { level: 2, name: 'Vos conversations sont indisponibles' })).toBeInTheDocument()
     const retry = alert.getByRole<HTMLButtonElement>('button', { name: 'Réessayer' })

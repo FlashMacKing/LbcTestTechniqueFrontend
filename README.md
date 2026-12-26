@@ -69,3 +69,118 @@ If you are out of ideas, here are some thoughts :
 - Our goal is to support everybody in the country, including people with disabilities. As a good citizen and a good developer, can you make sure the app is accessible for everyone ?
 
 - We all love to relax after a hard day’s work. It would be a shame if we didn’t feel confident enough about the upcoming automatic deployment. Are you sure everything has been tested thoroughly ?
+
+---
+
+# My solution
+
+Everything above is the original exercise. This part explains what I built, how to run it, and why I made these choices.
+
+## What you can do
+
+- See all your conversations, the most recent first.
+- Open a conversation and read its messages.
+- Send a message.
+- Start a new conversation (bonus 1). Try it with **Camille**, the sample user you have no conversation with yet. For the other people, the app opens the conversation that already exists.
+- Understand what happens when the servers crash, and try again (bonus 2).
+
+On a computer or a tablet, the list is on the left and the conversation is on the right. On a phone, each one has its own screen.
+
+## Run it
+
+You need Node 20.9 or later (the project uses version 22).
+
+```bash
+npm ci
+npm run start-server   # mock API, port 3005
+npm run dev            # app, port 3000, in a second terminal
+```
+
+Then open http://localhost:3000.
+
+| Check | Command |
+|---|---|
+| Tests | `npm test` |
+| Lint | `npm run lint` |
+| Types | `npm run typecheck` |
+| Production build | `npm run build` (stop `npm run dev` first: both use the same folder) |
+
+GitHub Actions runs these four checks on every push.
+
+**Settings**
+
+- `API_URL`: the address of the API, `http://localhost:3005` by default. Copy `.env.example` to `.env.local` to change it.
+- The logged-in user: change the id in `src/features/users/domain/getLoggedUserId.ts` to use the app as someone else.
+
+The mock API saves what you send in `src/server/db.json`. To start again with the original data, run `git restore src/server/db.json`.
+
+## How I thought about it
+
+The exercise is small, but it asks for an app that millions of people could use, on servers that sometimes crash. So I looked for the simple solution first, and then spent my time on what can go wrong.
+
+**The browser never talks to the API directly.** Pages load their data on the server, and messages are sent through two small routes of the app. There are three reasons:
+
+- the API returns a private `token` for each user, and it must never reach the browser;
+- the API does not check who reads or writes, so the app does it;
+- the first page arrives complete, without waiting for JavaScript.
+
+**A failure is a normal case.**
+
+- A read is tried a second time after a short pause, but the user never waits more than 3 seconds for the API to answer.
+- A message is never sent a second time automatically, because this could create a duplicate.
+- When sending fails, the text stays in the field. If you had already opened another page of the app, a notice brings you back to it.
+- Sometimes the app cannot know if the message was saved, for example when the answer never comes. It says so, and offers to check the conversation. It does not pretend that the message was lost.
+- If only the messages fail to load, the list stays usable.
+
+**The code is organised by feature** (`conversations`, `messages`, `users`). In each one, the business rules, the API calls and the components are separate. ESLint checks these limits.
+
+**There are few dependencies.** The only library I added is Tailwind CSS, for the styles. React and Next.js were enough for the data and the state.
+
+## Safety
+
+- The server decides who the author is and when the message was sent. It ignores these values if the browser sends them.
+- You can only read and write in your own conversations. For the others, the answer is "not found".
+- Requests that come from another website are refused.
+- Messages are limited to 2000 characters, and are always displayed as text, never as HTML.
+- Every answer of the API is checked before it is used. Wrong rows are hidden, and the user is told when messages or conversations are missing.
+- Security headers, including a Content Security Policy, are sent with each page.
+- The logs never contain a message, a name or a token.
+
+## Speed and accessibility
+
+- Data that can load at the same time does, and no external script or font is used.
+- The list stays in place when you change conversation, with its scroll position.
+- The app can be used with the keyboard only. A shortcut goes from the list to the open conversation.
+- Titles, labels, errors and sent messages are written for screen readers. I have not tested the app with a real screen reader yet.
+
+## Tests
+
+The automated tests cover the business rules, the API calls, the two routes and the pages, with a simulated network. They focus on what would hurt users most: double sending, writing in someone else's conversation, losing a text, showing a token.
+
+There are no automated tests in a real browser. The main screens were checked in Chromium at widths from 320 to 1920 pixels, with shorter checks in Firefox and WebKit.
+
+## Changes to the mock API
+
+I made two small corrections in `src/server/middleware/conversations.js`:
+
+- a new conversation appears at once, without restarting the server;
+- the date of a conversation follows its last message.
+
+I also added Camille to `src/server/db.json`. With an API that does not have these corrections, the app still works, but new conversations can stay invisible and dates in the list can be old.
+
+## Limitations
+
+- There is no real login. The user is written in the code, as in the original project.
+- New messages from the other person do not arrive by themselves: you have to reload the page.
+- If the same conversation is created twice at exactly the same moment, two can exist. Only the API can prevent this.
+- The API has no pagination, so a very long list is loaded in one go.
+- There is no limit on how many messages someone can send in a minute.
+- Without JavaScript, you can read but not write.
+
+## With more time
+
+1. Real authentication, and a limit on the number of requests.
+2. New messages in real time.
+3. Pagination of conversations and messages, with a change to the API.
+4. Tests in a real browser, and tests with a screen reader.
+5. Error monitoring, to know about a crash before the users report it.

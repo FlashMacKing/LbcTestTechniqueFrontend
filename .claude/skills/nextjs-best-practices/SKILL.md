@@ -22,7 +22,7 @@ Do not create `src/app` as part of a feature. Moving to the App Router is a sepa
 |---|---|
 | A page | `src/pages/<route>.tsx`, default export, `next/head` for title and description |
 | A dynamic route | `src/pages/conversations/[id].tsx` |
-| A shared layout | A component wrapping the page content; `_app.tsx` only for what every page needs |
+| A shared layout | A component returned by the page's `getLayout(page, pageProps)`, which `_app.tsx` calls: React keeps it, with its scroll and focus, when another page returns the same one. `_app.tsx` itself only for what every page needs |
 | Data that differs per request or user | `getServerSideProps` |
 | Data known at build time | `getStaticProps`, with `revalidate` if it changes |
 | Data after an interaction | A fetch from the client, through the data access layer |

@@ -1,3 +1,4 @@
+import { formatDate, toIsoDate } from '@/shared/date'
 import type { Conversation } from './conversation'
 
 export interface ConversationSummary {
@@ -6,17 +7,6 @@ export interface ConversationSummary {
   dateTime: string
   dateLabel: string
 }
-
-const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'Europe/Paris',
-})
-
-const toDate = (timestamp: number): Date => new Date(timestamp * 1000)
-
-export const formatMessageDate = (timestamp: number): string => dateFormatter.format(toDate(timestamp))
 
 export const getOtherParticipantName = (conversation: Conversation, userId: number): string =>
   conversation.senderId === userId ? conversation.recipientNickname : conversation.senderNickname
@@ -28,6 +18,21 @@ export const toConversationSummaries = (conversations: Conversation[], userId: n
   sortByLastMessage(conversations).map((conversation) => ({
     id: conversation.id,
     participantName: getOtherParticipantName(conversation, userId),
-    dateTime: toDate(conversation.lastMessageTimestamp).toISOString(),
-    dateLabel: formatMessageDate(conversation.lastMessageTimestamp),
+    dateTime: toIsoDate(conversation.lastMessageTimestamp),
+    dateLabel: formatDate(conversation.lastMessageTimestamp),
   }))
+
+// Applies the dates of the messages sent since the list was loaded, by conversation id
+export const updateLastMessageDates = (
+  conversations: ConversationSummary[],
+  sentDates: Record<number, string>,
+): ConversationSummary[] =>
+  conversations
+    .map((conversation) => {
+      const sentAt = Date.parse(sentDates[conversation.id])
+
+      return sentAt > Date.parse(conversation.dateTime)
+        ? { ...conversation, dateTime: sentDates[conversation.id], dateLabel: formatDate(sentAt / 1000) }
+        : conversation
+    })
+    .sort((a, b) => Date.parse(b.dateTime) - Date.parse(a.dateTime) || b.id - a.id)

@@ -1,10 +1,5 @@
 import type { Conversation } from '../conversation'
-import {
-  formatMessageDate,
-  getOtherParticipantName,
-  sortByLastMessage,
-  toConversationSummaries,
-} from '../conversationSummary'
+import { getOtherParticipantName, sortByLastMessage, toConversationSummaries } from '../conversationSummary'
 
 const toTimestamp = (isoDate: string): number => Date.parse(isoDate) / 1000
 
@@ -49,17 +44,6 @@ describe('sortByLastMessage', () => {
     sortByLastMessage(conversations)
 
     expect(conversations.map(({ id }) => id)).toEqual([1, 2])
-  })
-})
-
-describe('formatMessageDate', () => {
-  it.each([
-    ['2021-07-07T09:04:27Z', '7 juillet 2021'],
-    ['2021-07-07T22:30:00Z', '8 juillet 2021'],
-    ['2021-12-31T22:59:59Z', '31 décembre 2021'],
-    ['2021-12-31T23:30:00Z', '1 janvier 2022'],
-  ])('formats %s in Paris time as "%s"', (isoDate, label) => {
-    expect(formatMessageDate(toTimestamp(isoDate))).toBe(label)
   })
 })
 
