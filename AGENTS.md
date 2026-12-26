@@ -6,7 +6,7 @@ These facts describe the project when this file was written. If the code disagre
 
 ## Project
 
-A messaging interface for leboncoin users: list conversations, read one, send messages, on mobile and desktop. The requirements are in `README.md`, the wireframes in `sketches/`.
+A messaging interface for leboncoin users: list conversations, read one, send messages, on mobile and desktop. The requirements are at the end of `README.md`, the wireframes in `sketches/`.
 
 - Next.js 15 with the **Pages Router**, React 19, TypeScript in strict mode
 - In French (default, at `/`) and in English (at `/en`), with the i18n routing of Next.js and no library
@@ -41,7 +41,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
 | `e2e/` | Browser tests (`*.e2e.ts`), with their own mock API in memory. Never imported by the app |
 | `src/server/` | Mock API data and configuration; never imported by the app |
-| `docs/`, `dist/`, `index.html` | API contract and generated Swagger UI. Do not edit `dist/` |
+| `docs/`, `dist/`, `index.html` | API contract, screenshots of the README (`docs/screenshots/`) and generated Swagger UI. Do not edit `dist/` |
 
 ## Import rules
 
