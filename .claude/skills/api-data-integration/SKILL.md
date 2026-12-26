@@ -1,6 +1,6 @@
 ---
 name: api-data-integration
-description: How data is served and consumed in this repository - the JSON Server mock API, db.json, its real behaviour versus the swagger file, types, API client, validation, error handling and caching. Use when reading, creating, updating or deleting conversations, messages or users, or when touching src/server, src/types or any fetch call.
+description: How data is served and consumed in this repository - the JSON Server mock API, db.json, its real behaviour versus the swagger file, types, API client, validation, error handling and caching. Use when reading, creating, updating or deleting conversations, messages or users, or when touching src/server, domain types or any fetch call.
 ---
 
 # API and data integration
@@ -37,8 +37,8 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 
 ## 3. Data access layer
 
-- Components never call `fetch`. They receive data as props or use a hook that calls the data layer.
-- When the first feature needs it, create **one** client module (suggested: `src/services/api.ts`) that owns the base URL, JSON parsing, status checks, timeout and error type. Add one typed function per use, such as `getConversations(userId)`. Do not write functions nobody calls yet.
+- Components never call `fetch` or import `data`. The page passes them data and actions as props.
+- When the first feature needs it, create **one** client module (suggested: `src/shared/api.ts`) that owns the base URL, JSON parsing, status checks, timeout and error type. Add one typed function per use in `src/features/<feature>/data/`, such as `getConversations(userId)`. Do not write functions nobody calls yet.
 - Read the base URL from an environment variable, defaulting to `http://localhost:3005`. A `NEXT_PUBLIC_` name is needed only if the browser calls the API directly.
 - Use native `fetch`. A data library needs a justification in the plan.
 - Get the current user from `getLoggedUserId()`; never write the id by hand.
@@ -47,9 +47,9 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 
 ## 4. Types, validation and mapping
 
-- `src/types` (`Conversation`, `Message`, `User`) is the contract. Extend it only when the API really changes, and keep it in step with `db.json` and the swagger file.
+- The domain types (`Conversation`, `Message`, `User`) are the contract. Extend them only when the API really changes, and keep them in step with `db.json` and the swagger file.
 - `response.json()` returns untrusted data. Check at the boundary that it has the expected shape (at least that it is an array with the fields you use) instead of trusting `as Message[]`.
-- Put display logic, such as "the other participant's name", in a small pure function in `src/utils`, with a test. Do not store derived fields.
+- Put display logic, such as "the other participant's name", in a small pure function in the feature's `domain` folder, with a test. Do not store derived fields.
 - Trim and validate user input before sending: reject empty messages and set a maximum length, because the mock does not.
 
 ## 5. Errors and loading

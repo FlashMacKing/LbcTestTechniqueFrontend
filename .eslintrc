@@ -1,3 +1,134 @@
 {
-  "extends": ["next", "next/core-web-vitals"]
+  "extends": [
+    "next",
+    "next/core-web-vitals"
+  ],
+  "rules": {
+    "import/no-restricted-paths": [
+      "error",
+      {
+        "zones": [
+          {
+            "target": [
+              "./src/pages",
+              "./src/features",
+              "./src/shared"
+            ],
+            "from": [
+              "./src/pages",
+              "./src/server"
+            ],
+            "message": "The app never imports a page or the mock API."
+          },
+          {
+            "target": "./src/shared",
+            "from": "./src/features",
+            "message": "shared must not depend on a feature."
+          },
+          {
+            "target": "./src/features/conversations",
+            "from": "./src/features",
+            "except": [
+              "./conversations"
+            ],
+            "message": "Features never import each other: combine them in a page."
+          },
+          {
+            "target": "./src/features/messages",
+            "from": "./src/features",
+            "except": [
+              "./messages"
+            ],
+            "message": "Features never import each other: combine them in a page."
+          },
+          {
+            "target": "./src/features/users",
+            "from": "./src/features",
+            "except": [
+              "./users"
+            ],
+            "message": "Features never import each other: combine them in a page."
+          },
+          {
+            "target": "./src/features/!(conversations|messages|users)/**",
+            "from": "./src/features",
+            "message": "New feature: add its zone and its name to .eslintrc."
+          },
+          {
+            "target": "./src/features/*/domain/**",
+            "from": [
+              "./src/features/*/data/**",
+              "./src/features/*/components/**",
+              "./src/shared/**",
+              "./src/styles/**",
+              "./src/assets/**"
+            ],
+            "message": "domain only imports domain."
+          },
+          {
+            "target": "./src/features/*/data/**",
+            "from": "./src/features/*/components/**",
+            "message": "data never imports components."
+          },
+          {
+            "target": "./src/features/*/components/**",
+            "from": [
+              "./src/features/*/data/**",
+              "./src/shared/api.*"
+            ],
+            "message": "Components receive data and actions as props from the page."
+          },
+          {
+            "target": "./src/features/**",
+            "from": [
+              "./src/features/*/!(domain|data|components)/**",
+              "./src/features/*/*.*"
+            ],
+            "message": "Feature files live in domain, data or components."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/features/*/domain/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(react|react-dom|next)(/|$)",
+                "message": "domain is plain TypeScript."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "Call the API from the data folder."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/*/components/**"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "Call the API from the data folder."
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -28,21 +28,30 @@ How and when to run the checks is described in the `testing-code-review` skill.
 
 | Path | Content |
 |---|---|
-| `src/pages/` | Routes only |
-| `src/components/` | Components, grouped by feature when a feature has several |
-| `src/styles/` | CSS Modules and `globals.css` |
-| `src/types/` | Data models shared with the API |
-| `src/utils/` | Pure functions |
+| `src/pages/` | Routes only: load data, pick the state, compose components |
+| `src/features/<feature>/domain/` | Types and pure business rules, in plain TypeScript |
+| `src/features/<feature>/data/` | API calls and response checks |
+| `src/features/<feature>/components/` | The feature's components, each with its CSS Module |
+| `src/shared/` | Code used by several features |
+| `src/styles/` | `globals.css` (`Home.module.css` goes with the current home page) |
 | `src/server/` | Mock API data and configuration; never imported by the app |
 | `docs/`, `dist/`, `index.html` | API contract and generated Swagger UI. Do not edit `dist/` |
+
+## Import rules
+
+- Features: `conversations`, `messages`, `users`. Every file goes in `domain`, `data` or `components` (hooks in `components`). Create a folder only when a file goes in it.
+- `domain` imports only `domain`: no React, Next.js or `fetch`. `data` may use `domain` and `shared`. `components` may use `domain` and `shared`, never `data`, `fetch` or the API client (`src/shared/api.ts`).
+- `shared` never imports a feature. Features never import each other; pages combine them. Only tests in `src/__tests__/` import pages.
+- Relative imports inside a feature, `@/` everywhere else. No barrel `index.ts`: it can pull server code into the browser bundle.
+- ESLint enforces which layer and feature may import which. Import style, barrels, and indirect forms such as `window.fetch` or `import('react')` are checked in review. A new feature needs its zone and its name in `.eslintrc`.
 
 ## Conventions
 
 - Components and their files: `PascalCase`. Functions, hooks (`useX`) and utilities: `camelCase`. Folders and routes: `kebab-case`.
 - Style in `src`: two spaces, single quotes, no semicolons. Follow the file you are editing.
-- TypeScript: no `any`, no `@ts-ignore`; reuse `src/types`; `import type` for types.
+- TypeScript: no `any`, no `@ts-ignore`; reuse the types in each feature's `domain`; `import type` for types.
 - Components: one purpose each; small props; presentation separate from data access.
-- Data: components never call `fetch` directly; one data access module; handle loading, empty, error and success.
+- Data: components never call `fetch` directly; API calls live in the feature's `data` folder; handle loading, empty, error and success.
 - Styling: CSS Modules, mobile first, reuse existing values.
 - Tests: `__tests__/<Name>.spec.ts(x)` next to the code. Changed behaviour comes with a test.
 

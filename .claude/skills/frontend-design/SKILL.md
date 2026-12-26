@@ -15,7 +15,7 @@ description: UI and UX rules for this repository - visual identity, responsive m
 
 | Element | Current value |
 |---|---|
-| Styling | CSS Modules in `src/styles/*.module.css`, plus `globals.css`. No Tailwind, CSS-in-JS or component library |
+| Styling | CSS Modules next to their component, plus `src/styles/globals.css`. No Tailwind, CSS-in-JS or component library |
 | Accent | Orange `#ec6e24`, used for hover, focus and active states |
 | Neutrals | Borders `#eaeaea`, code background `#e1e1e1`, black text on white |
 | Font | System font stack from `globals.css` |
