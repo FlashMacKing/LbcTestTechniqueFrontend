@@ -20,9 +20,9 @@ A messaging interface for leboncoin users: list conversations, read one, send me
 |---|---|
 | App, port 3000 | `npm run dev` |
 | Mock API, port 3005 | `npm run start-server` |
-| Tests, lint, build | `npm test`, `npm run lint`, `npm run build` |
+| Tests, lint, types, build | `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` |
 
-The type check and its known baseline are described in the `testing-code-review` skill.
+How and when to run the checks is described in the `testing-code-review` skill.
 
 ## File organisation
 

@@ -14,17 +14,17 @@ If `node_modules` is missing, run `npm ci`. It installs the locked versions and 
 | Check | Command |
 |---|---|
 | Lint | `npm run lint` |
-| Types | `npx --no-install tsc --noEmit --incremental false` |
+| Types | `npm run typecheck` |
 | Related tests | `npx --no-install jest --findRelatedTests <changed files>` |
 | All tests | `npm test` |
 | Build | `npm run build` |
 | E2E | Only if a `playwright.config.*` exists: `npx --no-install playwright test` |
 
-**Types: known baseline.** Jest's type definitions are not installed, so test files report `Cannot find name 'describe' / 'it' / 'expect'` (TS2582, TS2304, TS2552). The check **passes** when nothing else is reported. Any other error fails it, in a test file too. Quote the baseline in the report; do not call it "no errors". `--incremental false` avoids leaving an untracked `tsconfig.tsbuildinfo`.
+**Types.** The check must report zero errors, in test files too.
 
 **Build: do not run it while `npm run dev` runs in the same folder.** Both write to `.next`, which breaks the running server. If port 3000 is in use, report the build as not run and why; the type check covers most of what it would find. The build ignores lint errors, so it never replaces `npm run lint`.
 
-**CI** (`.github/workflows/test.yml`) runs only `npm test`. A green CI does not mean lint or types pass.
+**CI** (`.github/workflows/test.yml`) runs lint, the type check, all tests and the build on every push. Run the checks locally anyway; do not wait for CI to find a problem.
 
 ## 3. Which checks to run
 
