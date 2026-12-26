@@ -27,9 +27,9 @@ const rows = [
 const elodie = { id: 3, participantName: 'Elodie', dateTime: '2021-07-07T09:04:27.000Z', dateLabel: '7 juillet 2021' }
 const jeremie = { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' }
 
-const loadPage = async () => {
+const loadPage = async (headers = {}) => {
   const res = { statusCode: 200, setHeader: jest.fn() }
-  const result = await getServerSideProps({ res } as unknown as GetServerSidePropsContext)
+  const result = await getServerSideProps({ req: { headers }, res } as unknown as GetServerSidePropsContext)
 
   return { res, result }
 }
@@ -57,6 +57,7 @@ describe('getServerSideProps', () => {
     })
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
+    expect(res.setHeader).toHaveBeenCalledWith('x-middleware-cache', 'no-cache')
   })
 
   it('returns an empty list when the user has no conversation', async () => {
@@ -85,6 +86,15 @@ describe('getServerSideProps', () => {
     expect(result).toEqual({ props: { status: 'error' } })
     expect(res.statusCode).toBe(503)
     expect(console.error).toHaveBeenCalledWith(expect.any(String), { kind: 'http', status: 500 })
+  })
+
+  it('keeps the error state of a client-side navigation without forcing a reload', async () => {
+    fetchMock.mockResolvedValue(new Response('Internal Server Error', { status: 500 }))
+
+    const { res, result } = await loadPage({ 'x-nextjs-data': '1' })
+
+    expect(result).toEqual({ props: { status: 'error' } })
+    expect(res.statusCode).toBe(200)
   })
 
   it('does not present a programming error as an unavailable API', async () => {

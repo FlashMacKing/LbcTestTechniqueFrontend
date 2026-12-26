@@ -32,7 +32,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | `src/features/<feature>/domain/` | Types and pure business rules, in plain TypeScript |
 | `src/features/<feature>/data/` | API calls and response checks |
 | `src/features/<feature>/components/` | The feature's components |
-| `src/shared/` | Code used by several features: `api.ts` (API client), `ui/` (reusable presentational components) |
+| `src/shared/` | Code used by several features: `api.ts` (API client), `date.ts` (French dates), `validation.ts` (response checks), `pageResponse.ts` (headers and status of personal pages), `ui/` (reusable presentational components) |
 | `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
 | `src/server/` | Mock API data and configuration; never imported by the app |
 | `docs/`, `dist/`, `index.html` | API contract and generated Swagger UI. Do not edit `dist/` |
@@ -40,7 +40,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 ## Import rules
 
 - Features: `conversations`, `messages`, `users`. Every file goes in `domain`, `data` or `components` (hooks in `components`). Create a folder only when a file goes in it.
-- `domain` imports only `domain`: no React, Next.js or `fetch`. `data` may use `domain` and `shared`. `components` may use `domain` and `shared`, never `data`, `fetch` or the API client (`src/shared/api.ts`).
+- `domain` imports only `domain` and `shared/date`: no React, Next.js or `fetch`. `data` may use `domain` and `shared`. `components` may use `domain` and `shared`, never `data`, `fetch` or the API client (`src/shared/api.ts`).
 - `shared/ui` follows the same rule as `components`: no `fetch`, no API client.
 - `shared` never imports a feature. Features never import each other; pages combine them. Only tests in `src/__tests__/` import pages.
 - Relative imports inside a feature, `@/` everywhere else. No barrel `index.ts`: it can pull server code into the browser bundle.

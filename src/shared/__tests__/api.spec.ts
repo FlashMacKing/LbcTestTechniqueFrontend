@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { ApiError, apiGet } from '../api'
+import { ApiError, apiGet, apiGetList } from '../api'
 
 const originalFetch = global.fetch
 const originalApiUrl = process.env.API_URL
@@ -96,5 +96,31 @@ describe('apiGet', () => {
 
       await expect(apiGet('/users')).rejects.toMatchObject({ kind: 'timeout' })
     })
+  })
+})
+
+describe('apiGetList', () => {
+  const parseRow = (row: unknown): string | null => (typeof row === 'string' ? row.toUpperCase() : null)
+
+  it.each([
+    ['every row when all are valid', ['a', 'b'], { rows: ['A', 'B'], rejectedCount: 0 }],
+    ['the valid rows and the number of malformed ones', [1, 'a', null], { rows: ['A'], rejectedCount: 2 }],
+    ['nothing for an empty list', [], { rows: [], rejectedCount: 0 }],
+  ])('returns %s', async (_case, body, expected) => {
+    fetchMock.mockResolvedValue(Response.json(body))
+
+    await expect(apiGetList('/users', parseRow)).resolves.toEqual(expected)
+  })
+
+  it.each([
+    ['is not an array', { rows: ['a'] }],
+    ['has only malformed rows', [1, null]],
+  ])('fails when the response %s', async (_case, body) => {
+    fetchMock.mockResolvedValue(Response.json(body))
+
+    const request = apiGetList('/users', parseRow)
+
+    await expect(request).rejects.toBeInstanceOf(ApiError)
+    await expect(request).rejects.toMatchObject({ kind: 'invalid-response' })
   })
 })

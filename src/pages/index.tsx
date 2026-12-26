@@ -5,6 +5,7 @@ import { getConversations } from '@/features/conversations/data/getConversations
 import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import { ApiError } from '@/shared/api'
+import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
 
@@ -12,8 +13,8 @@ type HomePageProps =
   | { status: 'success'; conversations: ConversationSummary[]; hasHiddenConversations: boolean }
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ res }) => {
-  res.setHeader('Cache-Control', 'private, no-store')
+export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ req, res }) => {
+  preventCaching(res)
   const userId = getLoggedUserId()
 
   try {
@@ -36,7 +37,7 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
     }
 
     console.error('Conversations unavailable:', { kind: error.kind, status: error.status })
-    res.statusCode = 503
+    setUnavailable(req, res)
 
     return { props: { status: 'error' } }
   }

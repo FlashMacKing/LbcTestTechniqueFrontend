@@ -12,7 +12,7 @@ export function ConversationList({ conversations }: ConversationListProps) {
     <ul role="list" className="flex flex-col gap-4">
       {conversations.map(({ id, participantName, dateTime, dateLabel }) => (
         <li key={id}>
-          <Card>
+          <Card href={`/conversations/${id}`}>
             <div className="flex items-center gap-4 sm:gap-8">
               <Avatar name={participantName} />
               <div className="min-w-0">

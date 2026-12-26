@@ -33,3 +33,22 @@ export const apiGet = async (path: string): Promise<unknown> => {
     throw new ApiError('invalid-response')
   }
 }
+
+export const apiGetList = async <Row>(
+  path: string,
+  parseRow: (row: unknown) => Row | null,
+): Promise<{ rows: Row[]; rejectedCount: number }> => {
+  const received = await apiGet(path)
+
+  if (!Array.isArray(received)) {
+    throw new ApiError('invalid-response')
+  }
+
+  const rows = received.map((row: unknown) => parseRow(row)).filter((row) => row !== null)
+
+  if (received.length > 0 && rows.length === 0) {
+    throw new ApiError('invalid-response')
+  }
+
+  return { rows, rejectedCount: received.length - rows.length }
+}

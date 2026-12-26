@@ -14,7 +14,7 @@ grep -rnE "fetch\(|axios|swr|react-query|getServerSideProps|getStaticProps|db\.j
 cat src/server/routes.json package.json
 ```
 
-When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations on the server, in `getServerSideProps`, through `getConversations` (`src/features/conversations/data/`) and the API client `src/shared/api.ts`.
+When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations and messages on the server, in `getServerSideProps`, through `getConversations` and `getMessages` (`src/features/<feature>/data/`) and the API client `src/shared/api.ts`.
 
 ## 2. What the mock API really does
 
@@ -39,6 +39,7 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 
 - Components never call `fetch` or import `data`. The page passes them data and actions as props.
 - `src/shared/api.ts` is the **only** API client. It owns the base URL, JSON parsing, status checks, timeout and error type (`ApiError`). Extend it rather than calling `fetch` elsewhere. Add one typed function per use in `src/features/<feature>/data/`, such as `getConversations(userId)`. Do not write functions nobody calls yet.
+- Read a list with `apiGetList(path, parseRow)`: it drops and counts the malformed rows, and fails when none is valid.
 - The base URL is `API_URL`, defaulting to `http://localhost:3005` (see `.env.example`). It is server-only: never prefix it with `NEXT_PUBLIC_`.
 - Use native `fetch`. A data library needs a justification in the plan.
 - Get the current user from `getLoggedUserId()`; never write the id by hand.
@@ -64,7 +65,7 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 ## 6. CRUD and caching
 
 - After a write, update from the server's response or fetch again. With an optimistic update, restore the previous state on failure.
-- Conversations and messages belong to one user and change often: do not generate them statically and do not put them in a shared cache.
+- Conversations and messages belong to one user and change often: do not generate them statically and do not put them in a shared cache. Call `preventCaching(res)` first in `getServerSideProps`: it also stops the client router from reusing the answer of a cancelled navigation.
 - Sort explicitly by timestamp; do not rely on the API's order.
 
 ## 7. Security

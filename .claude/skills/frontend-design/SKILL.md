@@ -79,6 +79,7 @@ Extend an existing component when the new need is a variant of it. Create a new 
 |---|---|
 | `Avatar` | Round initial, always displayed next to the name |
 | `Button` | Main action |
-| `Card` | White bordered surface |
+| `Card` | White bordered surface, optionally a link |
 | `Header` | Logo linking to the home page, rendered once in `_app.tsx` |
+| `NavigationProgress` | Loading bar shown while a page opens, rendered once in `_app.tsx` |
 | `StatusMessage` | Empty or error state, with an optional action |

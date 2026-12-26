@@ -21,6 +21,14 @@ describe('HomePage', () => {
     expect(screen.queryByText(hiddenNotice)).not.toBeInTheDocument()
   })
 
+  it('opens each conversation with a single link', () => {
+    render(<HomePage status="success" conversations={conversations} hasHiddenConversations={false} />)
+
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: /^Elodie\s*7 juillet 2021$/ })).toHaveAttribute('href', '/conversations/3')
+    expect(screen.getByRole('link', { name: /^Patrick\s*6 mai 2021$/ })).toHaveAttribute('href', '/conversations/2')
+  })
+
   it('says when some conversations are hidden', () => {
     render(<HomePage status="success" conversations={conversations} hasHiddenConversations />)
 
