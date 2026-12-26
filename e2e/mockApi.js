@@ -1,7 +1,7 @@
-// The mock API of the browser tests: same data, routes and middleware as `npm run start-server`,
-// but in memory, so that a test never changes src/server/db.json
+// The mock API of the browser tests: same routes and middleware as `npm run start-server`, but in memory
+// and with its own data. src/server/db.json changes each time a developer sends a message
 const jsonServer = require('json-server')
-const seed = require('../src/server/db.json')
+const seed = require('./seed.json')
 const conversations = require('../src/server/middleware/conversations')
 const routes = require('../src/server/routes.json')
 

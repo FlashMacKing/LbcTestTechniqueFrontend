@@ -122,6 +122,8 @@ jobs:
           output: codeql-results
       # The analysis only reports what it finds: this step makes the job fail
       - name: Fail if a problem was found
+        # With this shell, the step also fails if the results cannot be read
+        shell: bash
         run: |
           jq -r '.runs[].results[] | "\(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)") \(.message.text)"' codeql-results/*.sarif | tee problems.txt
           test ! -s problems.txt

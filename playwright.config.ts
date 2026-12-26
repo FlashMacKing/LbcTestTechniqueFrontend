@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { APP_PORT, APP_WITHOUT_API_PORT, APP_URL, MOCK_API_PORT, MOCK_API_URL } from './e2e/servers'
+import { APP_PORT, APP_URL, APP_WITHOUT_API_PORT, MOCK_API_PORT, MOCK_API_URL, UNUSED_URL } from './e2e/servers'
 
 // Needs a production build: run `npm run build` first
 export default defineConfig({
@@ -8,7 +8,9 @@ export default defineConfig({
   // The tests share one mock API, reset before each of them
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
+  // The second try only records a trace: a test that passes one time in two is a failure
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: APP_URL,
@@ -33,9 +35,9 @@ export default defineConfig({
       port: APP_PORT,
     },
     {
-      // Nothing listens on port 9: this app behaves as if the API had crashed
+      // This app behaves as if the API had crashed
       command: `npx --no-install next start -p ${APP_WITHOUT_API_PORT}`,
-      env: { API_URL: 'http://localhost:9' },
+      env: { API_URL: UNUSED_URL },
       port: APP_WITHOUT_API_PORT,
     },
   ],

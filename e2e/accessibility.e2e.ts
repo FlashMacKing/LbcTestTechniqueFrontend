@@ -20,6 +20,18 @@ const getAccessibilityIssues = async (page: Page) => {
   return violations.map(({ id, help, nodes }) => ({ id, help, elements: nodes.map(({ target }) => target.join(' ')) }))
 }
 
+// The page itself, and the areas that scroll on their own, such as the messages
+const getSidewaysScrollingElements = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll('*'))
+      .filter((element) => {
+        const canScroll = element === document.documentElement || /auto|scroll/.test(getComputedStyle(element).overflowX)
+
+        return canScroll && element.scrollWidth > element.clientWidth
+      })
+      .map((element) => `${element.tagName} ${element.getAttribute('aria-label') ?? element.className}`),
+  )
+
 for (const { name, path } of screens) {
   test(`has no detectable accessibility issue: ${name}`, async ({ page }) => {
     await page.goto(path)
@@ -31,7 +43,7 @@ for (const { name, path } of screens) {
     await page.setViewportSize({ width: 320, height: 640 })
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect(await getSidewaysScrollingElements(page)).toEqual([])
   })
 }
 

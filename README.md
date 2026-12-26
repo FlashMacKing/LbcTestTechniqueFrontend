@@ -108,7 +108,7 @@ Then open http://localhost:3000.
 
 The browser tests start their own servers and keep their data in memory, so they never change `src/server/db.json`.
 
-GitHub Actions runs all these checks on every push, plus two security checks: known alerts in the packages of the app, and unsafe code (CodeQL). The last job, **Merge gate**, passes only if all the others do.
+GitHub Actions runs all these checks on every push, plus two security checks: known alerts, high or critical, in the packages of the app, and unsafe code (CodeQL). The last job, **Merge gate**, passes only if all the others do.
 
 **Settings**
 
