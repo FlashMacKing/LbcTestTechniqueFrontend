@@ -1,16 +1,25 @@
-html,
-body {
-  padding: 0;
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
-    Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
+/* Only scan src: dist/ and docs/ contain text that looks like Tailwind classes */
+@import 'tailwindcss' source('../');
+@source not '../server';
+
+@theme {
+  --color-brand-strong: #b84a0c; /* text, buttons, focus */
+  --color-brand-stronger: #963a08; /* button hover */
+  --color-brand-soft: #fdeee4; /* avatar background */
+  --color-canvas: #f7f7f7;
+  --color-ink: #1f1f1f;
+  --color-muted: #5f5f5f;
+  --color-line: #e5e5e5;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
 
-* {
-  box-sizing: border-box;
+  :focus-visible {
+    outline: 2px solid var(--color-brand-strong);
+    outline-offset: 2px;
+  }
 }

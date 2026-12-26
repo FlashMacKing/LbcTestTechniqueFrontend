@@ -1,13 +1,13 @@
 ---
 name: frontend-design
-description: UI and UX rules for this repository - visual identity, responsive mobile-first layout, typography, spacing, accessibility, loading/empty/error states and motion with CSS Modules. Use when creating or changing anything visible, from a button colour to a new screen.
+description: UI and UX rules for this repository - visual identity, responsive mobile-first layout, typography, spacing, accessibility, loading/empty/error states and motion with Tailwind CSS. Use when creating or changing anything visible, from a button colour to a new screen.
 ---
 
 # Frontend design
 
 ## 1. Look before designing
 
-1. Read `src/styles/globals.css`, the CSS Module of the area you change, and the neighbouring components.
+1. Read `src/styles/globals.css`, `src/shared/ui` and the neighbouring components.
 2. For the messaging screens, open the wireframes in `sketches/` (`list-*` and `conv-*`, mobile and desktop). They define the layout; the visual style is free.
 3. Match the size of the change to the request. "Change this button's colour" changes one declaration, not the button's design.
 
@@ -15,21 +15,21 @@ description: UI and UX rules for this repository - visual identity, responsive m
 
 | Element | Current value |
 |---|---|
-| Styling | CSS Modules next to their component, plus `src/styles/globals.css`. No Tailwind, CSS-in-JS or component library |
-| Accent | Orange `#ec6e24`, used for hover, focus and active states |
-| Neutrals | Borders `#eaeaea`, code background `#e1e1e1`, black text on white |
-| Font | System font stack from `globals.css` |
-| Shape | 1px borders, `10px` radius on cards, `5px` on small elements |
-| Motion | `0.15s ease` on colour and border |
-| Breakpoint | `600px` |
+| Styling | Tailwind CSS 4 utilities. Tokens and base styles are in `src/styles/globals.css`. No CSS-in-JS or component library |
+| Accent | `brand-strong` for text, buttons and focus, `brand-stronger` for button hover, `brand-soft` for tinted backgrounds |
+| Neutrals | `canvas` page background, white surfaces, `ink` text, `muted` secondary text, `line` borders |
+| Font | Tailwind's default system font stack |
+| Shape | 1px `line` borders, `rounded-2xl` cards, `rounded-full` buttons and avatars |
+| Motion | 150 ms on the background colour, on hover. Not `transition-colors`: it also fades in the focus outline |
+| Breakpoints | Tailwind's defaults (`sm` 640px, `md` 768px, `lg` 1024px) |
 
-There are no design tokens yet. When a value is needed in several new places, define it once as a CSS custom property in `:root` in `globals.css`. Do not convert existing styles along the way.
+Colours are tokens in `@theme`. Use them, and white, not Tailwind's default palette. Add one only when it is used.
 
-`#ec6e24` on white has a contrast of about 3:1. That is enough for borders, icons and large text, but **not for normal-size text**, which needs 4.5:1. White text on that orange has the same limit.
+The logo's bright orange (about `#ec6e24`) is not a token. On white it has a contrast of about 3:1: enough for borders, icons and large text, but **not for normal-size text**, which needs 4.5:1. White text on that orange has the same limit. Use `brand-strong` for text and buttons.
 
 ## 3. Layout and responsiveness
 
-- Write the mobile layout first, then add `@media (min-width: …)` for larger screens. The existing `max-width` query can stay.
+- Write the mobile classes first, then `sm:`, `md:` and `lg:` for larger screens.
 - Check at 375, 768 and 1280 px, plus 320 px for overflow. There must be no horizontal scroll.
 - Use flexbox, grid, `min()`, `max()` and `clamp()` before adding breakpoints. Avoid fixed heights around text.
 - Touch targets are at least 44 × 44 px on mobile.
@@ -67,10 +67,18 @@ Design each of these for anything that loads or sends data:
 
 ## 8. Motion
 
-- Animate only to explain a change: 150 to 250 ms, on `transform` and `opacity`.
+- Animate only to explain a change: 150 to 250 ms, on `transform` and `opacity`, or a background colour on hover.
 - Respect `@media (prefers-reduced-motion: reduce)`.
 - Do not add an animation library for simple transitions.
 
 ## 9. Reuse
 
-Extend an existing component when the new need is a variant of it. Create a new one when its purpose differs. One component, one CSS Module, with class names that describe the role (`.messageList`) rather than the look (`.greyBox`).
+Extend an existing component when the new need is a variant of it. Create a new one when its purpose differs. Add a variant when a screen needs it; no `className` escape hatch.
+
+| Component in `src/shared/ui` | Purpose |
+|---|---|
+| `Avatar` | Round initial, always displayed next to the name |
+| `Button` | Main action |
+| `Card` | White bordered surface |
+| `Header` | Logo linking to the home page, rendered once in `_app.tsx` |
+| `StatusMessage` | Empty or error state, with an optional action |

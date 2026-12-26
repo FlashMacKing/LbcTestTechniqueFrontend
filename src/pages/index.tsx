@@ -1,65 +1,95 @@
-import type { ReactElement } from 'react'
+import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
-import Image from 'next/image'
-import Logo from '../assets/lbc-logo.webp'
-import styles from '../styles/Home.module.css'
+import { ConversationList } from '@/features/conversations/components/ConversationList'
+import { getConversations } from '@/features/conversations/data/getConversations'
+import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
+import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
+import { ApiError } from '@/shared/api'
+import { Button } from '@/shared/ui/Button'
+import { StatusMessage } from '@/shared/ui/StatusMessage'
 
-export default function Home(): ReactElement {
-  const year = new Date().getFullYear()
+type HomePageProps =
+  | { status: 'success'; conversations: ConversationSummary[]; hasHiddenConversations: boolean }
+  | { status: 'error' }
+
+export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ res }) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  const userId = getLoggedUserId()
+
+  try {
+    const { conversations, rejectedCount } = await getConversations(userId)
+
+    if (rejectedCount > 0) {
+      console.warn('Malformed conversations hidden:', rejectedCount)
+    }
+
+    return {
+      props: {
+        status: 'success',
+        conversations: toConversationSummaries(conversations, userId),
+        hasHiddenConversations: rejectedCount > 0,
+      },
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error
+    }
+
+    console.error('Conversations unavailable:', { kind: error.kind, status: error.status })
+    res.statusCode = 503
+
+    return { props: { status: 'error' } }
+  }
+}
+
+function HomeContent(props: HomePageProps) {
+  if (props.status === 'error') {
+    return (
+      <StatusMessage
+        variant="error"
+        title="Vos conversations sont indisponibles"
+        description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
+        action={
+          <form action="/" method="get">
+            <Button type="submit">Réessayer</Button>
+          </form>
+        }
+      />
+    )
+  }
+
+  if (props.conversations.length === 0) {
+    return (
+      <StatusMessage
+        variant="empty"
+        title="Aucune conversation"
+        description="Vos échanges avec les autres utilisateurs apparaîtront ici."
+      />
+    )
+  }
 
   return (
-    <div className={styles.container}>
+    <>
+      <ConversationList conversations={props.conversations} />
+      {props.hasHiddenConversations && (
+        <p className="mt-4 text-sm text-muted">Certaines conversations n’ont pas pu être affichées.</p>
+      )}
+    </>
+  )
+}
+
+export default function HomePage(props: HomePageProps) {
+  return (
+    <>
       <Head>
-        <title>Frontend Technical test - Leboncoin</title>
-        <meta name="description" content="Frontend exercise for developpers who want to join us on leboncoin.fr" />
+        <title>Mes conversations - leboncoin</title>
+        <meta name="description" content="Retrouvez vos échanges avec les autres utilisateurs de leboncoin." />
       </Head>
 
-      <main className={styles.main}>
-        <Image src={Logo} alt="Leboncoin Frontend Team" width={400} height={125} priority />
-        <h1 className={styles.title}>
-          Welcome !
-        </h1>
-
-        <p className={styles.description}>
-          This test is based on a <a title="Next.js documentation" href="https://nextjs.org/docs/getting-started" target="_blank" rel="noopener noreferrer">Next.js</a> application.<br />
-          Fork the repository and use the <code className={styles.code}>main</code> branch as your starting point.
-          <br /><br />
-
-          Get started by reading{' '}
-          <code className={styles.code}>README.md</code> and editing <code className={styles.code}>src/pages/index.js</code>
-          <br />
-          Once you are done, send the repository link to your HR contact.
-        </p>
-
-        <div className={styles.grid}>
-          <article className={styles.card}>
-            <h2>Design</h2>
-            <p>Feel free to create any design you want for this exercise. Let your creativity talks !</p>
-          </article>
-
-          <article className={styles.card}>
-            <h2>Libraries</h2>
-            <p>Feel free to use any library you want. Only Next.js / React are required.</p>
-          </article>
-
-          <article className={styles.card}>
-            <h2>API Server</h2>
-            <p>
-              Start the API server on port <code className={styles.code}>3005</code> by running<br /><code className={styles.code}>npm run start-server</code>.<br/>
-              Find the swagger definitions in <code className={styles.code}>docs/api-swagger.yml</code> or <a title="API Swagger documentation" href="https://leboncoin.tech/frontend-technical-test/" target="_blank" rel="noopener noreferrer">the online documentation</a>.
-            </p>
-          </article>
-
-          <article className={styles.card}>
-            <h2>Timing</h2>
-            <p>We recommend 4 hours for this test. You are free to spend more (or less) time, let us know how much time did you spend.</p>
-          </article>
-        </div>
+      <main className="mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="mb-6 text-2xl font-bold">Mes conversations</h1>
+        <HomeContent {...props} />
       </main>
-
-      <footer className={styles.footer}>
-        &copy; leboncoin - {year}
-      </footer>
-    </div>
+    </>
   )
 }

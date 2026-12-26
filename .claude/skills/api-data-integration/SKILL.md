@@ -14,7 +14,7 @@ grep -rnE "fetch\(|axios|swr|react-query|getServerSideProps|getStaticProps|db\.j
 cat src/server/routes.json package.json
 ```
 
-When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and **the application did not fetch any data yet**. There is no API client. If one exists now, use it.
+When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations on the server, in `getServerSideProps`, through `getConversations` (`src/features/conversations/data/`) and the API client `src/shared/api.ts`.
 
 ## 2. What the mock API really does
 
@@ -38,8 +38,8 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 ## 3. Data access layer
 
 - Components never call `fetch` or import `data`. The page passes them data and actions as props.
-- When the first feature needs it, create **one** client module (suggested: `src/shared/api.ts`) that owns the base URL, JSON parsing, status checks, timeout and error type. Add one typed function per use in `src/features/<feature>/data/`, such as `getConversations(userId)`. Do not write functions nobody calls yet.
-- Read the base URL from an environment variable, defaulting to `http://localhost:3005`. A `NEXT_PUBLIC_` name is needed only if the browser calls the API directly.
+- `src/shared/api.ts` is the **only** API client. It owns the base URL, JSON parsing, status checks, timeout and error type (`ApiError`). Extend it rather than calling `fetch` elsewhere. Add one typed function per use in `src/features/<feature>/data/`, such as `getConversations(userId)`. Do not write functions nobody calls yet.
+- The base URL is `API_URL`, defaulting to `http://localhost:3005` (see `.env.example`). It is server-only: never prefix it with `NEXT_PUBLIC_`.
 - Use native `fetch`. A data library needs a justification in the plan.
 - Get the current user from `getLoggedUserId()`; never write the id by hand.
 - Do not import `db.json` in the application: it would put all data, tokens included, in the bundle and bypass the API. Importing JSON is fine for static, public configuration.
