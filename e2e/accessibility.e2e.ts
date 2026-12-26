@@ -7,6 +7,8 @@ const screens = [
   { name: 'list', path: '/' },
   { name: 'conversation', path: '/conversations/1' },
   { name: 'new conversation', path: '/conversations/new' },
+  { name: 'list in English', path: '/en' },
+  { name: 'conversation in English', path: '/en/conversations/1' },
   { name: 'page not found', path: '/conversations/unknown' },
   { name: 'API down', path: APP_WITHOUT_API_URL },
 ]

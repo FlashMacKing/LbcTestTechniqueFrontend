@@ -3,6 +3,8 @@ import localFont from 'next/font/local'
 import type { ReactElement, ReactNode } from 'react'
 import { UnsentMessagesProvider } from '@/features/messages/components/UnsentMessages'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
+import { LocaleProvider } from '@/shared/i18n/LocaleContext'
+import { toLocale } from '@/shared/i18n/locales'
 import { Header } from '@/shared/ui/Header'
 import { NavigationProgress } from '@/shared/ui/NavigationProgress'
 import '@/styles/globals.css'
@@ -28,16 +30,21 @@ type AppPropsWithLayout = AppProps & {
   }
 }
 
-export default function App({ Component, pageProps }: AppPropsWithLayout) {
+export default function App({ Component, pageProps, router }: AppPropsWithLayout) {
   const page = <Component {...pageProps} />
+  // An error page can have the address of a page that does not exist: change the language of the home page instead.
+  // The server never receives what follows #
+  const path = router.pathname === '/404' || router.pathname === '/_error' ? '/' : router.asPath.split('#')[0]
 
   return (
-    <div className={`${nunitoSans.variable} ${atkinson.variable} flex h-dvh flex-col font-sans readable:font-readable`}>
-      <NavigationProgress />
-      <Header isHiddenOnMobile={Component.hasOwnMobileHeader === true} />
-      <UnsentMessagesProvider>
-        {Component.getLayout ? Component.getLayout(page, pageProps) : page}
-      </UnsentMessagesProvider>
-    </div>
+    <LocaleProvider value={toLocale(router.locale)}>
+      <div className={`${nunitoSans.variable} ${atkinson.variable} flex h-dvh flex-col font-sans readable:font-readable`}>
+        <NavigationProgress />
+        <Header isHiddenOnMobile={Component.hasOwnMobileHeader === true} path={path} />
+        <UnsentMessagesProvider>
+          {Component.getLayout ? Component.getLayout(page, pageProps) : page}
+        </UnsentMessagesProvider>
+      </div>
+    </LocaleProvider>
   )
 }

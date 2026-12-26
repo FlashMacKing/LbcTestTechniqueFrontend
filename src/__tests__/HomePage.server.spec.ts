@@ -27,9 +27,9 @@ const rows = [
 const elodie = { id: 3, participantName: 'Elodie', dateTime: '2021-07-07T09:04:27.000Z', dateLabel: '7 juillet 2021' }
 const jeremie = { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' }
 
-const loadPage = async (headers = {}) => {
+const loadPage = async (headers = {}, locale?: string) => {
   const res = { statusCode: 200, setHeader: jest.fn() }
-  const result = await getServerSideProps({ req: { headers }, res } as unknown as GetServerSidePropsContext)
+  const result = await getServerSideProps({ req: { headers }, res, locale } as unknown as GetServerSidePropsContext)
 
   return { res, result }
 }
@@ -58,6 +58,14 @@ describe('getServerSideProps', () => {
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
     expect(res.setHeader).toHaveBeenCalledWith('x-middleware-cache', 'no-cache')
+  })
+
+  it('writes the dates in the language of the address', async () => {
+    fetchMock.mockResolvedValue(Response.json(rows))
+
+    const { result } = await loadPage({}, 'en')
+
+    expect(result).toMatchObject({ props: { conversations: [{ dateLabel: '7 July 2021' }, { dateLabel: '7 July 2021' }] } })
   })
 
   it('returns an empty list when the user has no conversation', async () => {

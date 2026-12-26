@@ -1,3 +1,4 @@
+import { useTranslations } from '@/shared/i18n/LocaleContext'
 import { Button } from '@/shared/ui/Button'
 
 interface QuickRepliesProps {
@@ -5,18 +6,21 @@ interface QuickRepliesProps {
   onSelect: (text: string) => void
 }
 
-const replies: { text: string; label: string; shortLabel?: string }[] = [
-  { text: 'Oui, toujours disponible.', label: 'Oui, toujours disponible', shortLabel: 'Toujours disponible' },
-  { text: 'Quand pouvez-vous passer\u00a0?', label: 'Quand pouvez-vous passer\u00a0?', shortLabel: 'Quand passer\u00a0?' },
-  { text: 'Merci, bonne journée\u00a0!', label: 'Merci, bonne journée\u00a0!' },
-]
+interface Reply {
+  text: string
+  label: string
+  shortLabel?: string
+}
 
 // Fills the field without sending anything. The comfort menu can hide them, and so does a screen with little height
 export function QuickReplies({ isDisabled, onSelect }: QuickRepliesProps) {
+  const { quickReplies: t } = useTranslations()
+  const replies: Reply[] = [t.available, t.visit, t.thanks]
+
   return (
     <div
       role="group"
-      aria-label="Réponses rapides, à relire avant l’envoi"
+      aria-label={t.label}
       className="flex flex-wrap gap-2 quick-replies-off:hidden [@media(max-height:34rem)]:hidden"
     >
       {replies.map(({ text, label, shortLabel }) => (

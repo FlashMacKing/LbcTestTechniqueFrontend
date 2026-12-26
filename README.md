@@ -84,6 +84,7 @@ Everything above is the original exercise. This part explains what I built, how 
 - Start a new conversation (bonus 1). Try it with **Camille**, the sample user you have no conversation with yet. For the other people, the app opens the conversation that already exists.
 - Understand what happens when the servers crash, and try again (bonus 2).
 - Find a person by name, listen to a conversation, and use quick replies, which you can read again before sending.
+- Use the app in French or in English.
 - Make the app more comfortable with the **Aa** button: text size, an easier font, more space, quick replies or not.
 
 On a computer or a tablet, the list is on the left and the conversation is on the right. On a phone, each one has its own screen.
@@ -141,6 +142,8 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 **The design follows leboncoin.** The colours, the shapes and the main font come from Spark, its open-source design system. I made the orange of the buttons darker, because white text on the bright one is hard to read.
 
+**The app speaks French and English.** French is at `/` and English at `/en`. The first visit follows the language of the browser. The link in the header changes it, keeps the message being written, and the app remembers the choice. All the texts are in `src/shared/i18n`: TypeScript refuses a language where one is missing. Next.js already handles the addresses, so I did not add a library. The messages themselves are not translated.
+
 **There are few dependencies.** The only library I added is Tailwind CSS, for the styles. React and Next.js were enough for the data and the state.
 
 ## Safety
@@ -167,7 +170,7 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 The automated tests cover the business rules, the API calls, the two routes and the pages, with a simulated network. They focus on what would hurt users most: double sending, writing in someone else's conversation, losing a text, showing a token.
 
-A few tests also run in real browsers, against the production build: Chromium at the size of a computer, and WebKit, the engine of Safari, at the size of a phone. They read a conversation, send a message, start a conversation, make the API fail, and use the app with the keyboard only. They also look for accessibility problems on each screen with axe, including with the largest text on a very small phone. It finds many problems, but not all: it does not replace a test with a screen reader.
+A few tests also run in real browsers, against the production build: Chromium at the size of a computer, and WebKit, the engine of Safari, at the size of a phone. They read a conversation, send a message, start a conversation, change the language, make the API fail, and use the app with the keyboard only. They also look for accessibility problems on each screen with axe, including with the largest text on a very small phone. It finds many problems, but not all: it does not replace a test with a screen reader.
 
 ## Changes to the mock API
 
@@ -186,6 +189,8 @@ I also added Camille to `src/server/db.json`. With an API that does not have the
 - The API has no pagination, so a very long list is loaded in one go.
 - There is no limit on how many messages someone can send in a minute.
 - Without JavaScript, you can read but not write.
+- The language is only chosen automatically on the home page. A direct link to a conversation opens in the language of its address.
+- If the API fails at the very moment you change the language, the message you were writing is lost.
 
 ## With more time
 

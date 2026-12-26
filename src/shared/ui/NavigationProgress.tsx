@@ -1,9 +1,11 @@
 import Router from 'next/router'
 import { useEffect, useState } from 'react'
+import { useTranslations } from '../i18n/LocaleContext'
 
 const DELAY_MS = 200
 
 export function NavigationProgress() {
+  const t = useTranslations()
   const [isVisible, setIsVisible] = useState(false)
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function NavigationProgress() {
         />
       )}
       <p role="status" className="sr-only">
-        {isVisible && 'Chargement en cours…'}
+        {isVisible && t.common.loading}
       </p>
     </>
   )

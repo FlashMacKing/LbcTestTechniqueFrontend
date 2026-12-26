@@ -16,9 +16,16 @@ import { useUnsentMessages } from '@/features/messages/components/UnsentMessages
 import { MessageList } from '@/features/messages/components/MessageList'
 import { getMessages } from '@/features/messages/data/getMessages'
 import { sendMessage } from '@/features/messages/data/sendMessage'
-import { addSentMessages, toDisplayedMessages, type DisplayedMessage } from '@/features/messages/domain/displayedMessage'
+import {
+  addSentMessages,
+  toDisplayedMessages,
+  type DisplayedMessage,
+  type SentMessage,
+} from '@/features/messages/domain/displayedMessage'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import { reportApiError } from '@/shared/api'
+import { useLocale, useTranslations } from '@/shared/i18n/LocaleContext'
+import { toLocale } from '@/shared/i18n/locales'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { SinglePanel } from '@/shared/ui/SinglePanel'
@@ -41,7 +48,7 @@ type ConversationPageProps =
   | ({ status: 'messages-error' } & ConversationContext)
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<ConversationPageProps> = async ({ params, req, res }) => {
+export const getServerSideProps: GetServerSideProps<ConversationPageProps> = async ({ params, req, res, locale }) => {
   preventCaching(res)
   const conversationId = parseConversationId(params?.id)
 
@@ -78,7 +85,7 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
   const context: ConversationContext = {
     conversationId,
     participantName: getOtherParticipantName(conversation, userId),
-    conversations: toConversationSummaries(conversations, userId),
+    conversations: toConversationSummaries(conversations, userId, toLocale(locale)),
     hasHiddenConversations: rejectedConversations > 0,
   }
 
@@ -99,22 +106,24 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
     props: {
       status: 'success',
       ...context,
-      messages: toDisplayedMessages(messages, userId),
+      messages: toDisplayedMessages(messages, userId, toLocale(locale)),
       hasHiddenMessages: rejectedMessages > 0,
     },
   }
 }
 
 function UnavailableConversation() {
+  const t = useTranslations()
+
   return (
     <div className="m-auto w-full max-w-2xl px-4 py-6 md:px-6">
       <StatusMessage
         variant="error"
-        title="Cette conversation est indisponible"
-        description="Un problème technique nous empêche de l’afficher. Réessayez dans quelques instants."
+        title={t.conversation.unavailableTitle}
+        description={t.conversation.unavailableDescription}
         action={
           <form method="get">
-            <Button type="submit">Réessayer</Button>
+            <Button type="submit">{t.common.retry}</Button>
           </form>
         }
       />
@@ -128,10 +137,12 @@ function Conversation({
   messages,
   hasHiddenMessages,
 }: Pick<ConversationContext, 'conversationId' | 'participantName'> & MessagesContext) {
-  const [sentMessages, setSentMessages] = useState<DisplayedMessage[]>([])
+  const locale = useLocale()
+  const t = useTranslations()
+  const [sentMessages, setSentMessages] = useState<SentMessage[]>([])
   const showLastMessage = useShowLastMessage()
   const { unsentMessages, keepUnsentMessage, forgetUnsentMessage } = useUnsentMessages()
-  const allMessages = addSentMessages(messages, sentMessages)
+  const allMessages = addSentMessages(messages, sentMessages, locale)
 
   const handleSend = async (body: string) => {
     const result = await sendMessage(conversationId, body)
@@ -155,7 +166,7 @@ function Conversation({
         action={allMessages.length > 0 && <ListenButton messages={allMessages} participantName={participantName} />}
       />
       {hasHiddenMessages && (
-        <p className="px-4 pt-4 text-sm text-muted md:px-6">Certains messages n’ont pas pu être affichés.</p>
+        <p className="px-4 pt-4 text-sm text-muted md:px-6">{t.messages.someHidden}</p>
       )}
       {allMessages.length > 0 ? (
         <MessageList messages={allMessages} participantName={participantName} />
@@ -164,8 +175,8 @@ function Conversation({
           <div className="m-auto w-full max-w-2xl px-4 py-6 md:px-6">
             <StatusMessage
               variant="empty"
-              title="Aucun message"
-              description={`Écrivez votre premier message à ${participantName}.`}
+              title={t.messages.emptyTitle}
+              description={t.messages.emptyDescription(participantName)}
             />
           </div>
         </div>
@@ -182,10 +193,12 @@ function Conversation({
 }
 
 function ConversationContent(props: ConversationPageProps) {
+  const t = useTranslations()
+
   if (props.status === 'error') {
     return (
       <SinglePanel>
-        <ConversationHeader title="Conversation" />
+        <ConversationHeader title={t.conversation.title} />
         <UnavailableConversation />
       </SinglePanel>
     )
@@ -213,7 +226,8 @@ function ConversationContent(props: ConversationPageProps) {
 ConversationPage.hasOwnMobileHeader = true
 
 export default function ConversationPage(props: ConversationPageProps) {
-  const title = props.status === 'error' ? 'Conversation' : `Conversation avec ${props.participantName}`
+  const { conversation: t } = useTranslations()
+  const title = props.status === 'error' ? t.title : t.titleWith(props.participantName)
 
   return (
     <>

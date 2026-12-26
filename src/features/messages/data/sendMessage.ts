@@ -1,11 +1,11 @@
 import { postToApp } from '@/shared/browserApi'
 import { isPositiveInteger } from '@/shared/validation'
 import type { WriteFailure } from '@/shared/writeFailure'
-import type { DisplayedMessage } from '../domain/displayedMessage'
+import type { SentMessage } from '../domain/displayedMessage'
 
-type SendMessageResult = { ok: true; message: DisplayedMessage } | { ok: false; failure: WriteFailure }
+type SendMessageResult = { ok: true; message: SentMessage } | { ok: false; failure: WriteFailure }
 
-const parseSentMessage = (data: unknown): DisplayedMessage | null => {
+const parseSentMessage = (data: unknown): SentMessage | null => {
   if (typeof data !== 'object' || data === null || !('message' in data)) {
     return null
   }
@@ -14,21 +14,20 @@ const parseSentMessage = (data: unknown): DisplayedMessage | null => {
     return null
   }
 
-  const fields: Partial<Record<keyof DisplayedMessage, unknown>> = data.message
-  const { id, isMine, body, dateTime, dayLabel, timeLabel } = fields
+  const fields: Partial<Record<keyof SentMessage, unknown>> = data.message
+  const { id, isMine, body, dateTime } = fields
 
   if (
     !isPositiveInteger(id) ||
     typeof isMine !== 'boolean' ||
     typeof body !== 'string' ||
     typeof dateTime !== 'string' ||
-    typeof dayLabel !== 'string' ||
-    typeof timeLabel !== 'string'
+    Number.isNaN(Date.parse(dateTime))
   ) {
     return null
   }
 
-  return { id, isMine, body, dateTime, dayLabel, timeLabel }
+  return { id, isMine, body, dateTime }
 }
 
 // Runs in the browser

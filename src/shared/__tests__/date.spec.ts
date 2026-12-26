@@ -35,17 +35,28 @@ describe.each(['America/Los_Angeles', 'Pacific/Auckland'])('on a server in %s', 
     ['2020-12-31T23:30:00Z', 'vendredi 1 janvier', 'vendredi 1 janvier'],
     ['2020-12-31T22:30:00Z', '31 décembre 2020', '31 décembre 2020'],
   ])('describes %s in Paris time as "%s", or "%s" in the list', (isoDate, day, recentDate) => {
-    expect(formatDay(toTimestamp(isoDate), now)).toBe(day)
-    expect(formatRecentDate(toTimestamp(isoDate), now)).toBe(recentDate)
+    expect(formatDay(toTimestamp(isoDate), 'fr', now)).toBe(day)
+    expect(formatRecentDate(toTimestamp(isoDate), 'fr', now)).toBe(recentDate)
+  })
+
+  it.each([
+    ['2021-12-24T09:04:27Z', 'today', 'today at 10:04'],
+    ['2021-12-23T22:59:59Z', 'yesterday', 'yesterday at 23:59'],
+    ['2021-12-22T22:59:59Z', expect.stringMatching(/^Wednesday,? 22 December$/), expect.stringMatching(/^Wednesday/)],
+    ['2020-12-31T22:30:00Z', '31 December 2020', '31 December 2020'],
+  ])('describes %s in English too, still in Paris time', (isoDate, day, recentDate) => {
+    expect(formatDay(toTimestamp(isoDate), 'en', now)).toEqual(day)
+    expect(formatRecentDate(toTimestamp(isoDate), 'en', now)).toEqual(recentDate)
   })
 
   it('finds the day before when the clocks have changed', () => {
     // 31 October 2021 lasted 25 hours in Paris
-    expect(formatDay(toTimestamp('2021-10-30T22:30:00Z'), toTimestamp('2021-10-31T23:30:00Z'))).toBe('hier')
+    expect(formatDay(toTimestamp('2021-10-30T22:30:00Z'), 'fr', toTimestamp('2021-10-31T23:30:00Z'))).toBe('hier')
   })
 
   it('formats the time in Paris time', () => {
-    expect(formatTime(toTimestamp('2021-07-07T22:30:00Z'))).toBe('00:30')
+    expect(formatTime(toTimestamp('2021-07-07T22:30:00Z'), 'fr')).toBe('00:30')
+    expect(formatTime(toTimestamp('2021-07-07T22:30:00Z'), 'en')).toBe('00:30')
   })
 
   it('gives the machine-readable date in UTC', () => {

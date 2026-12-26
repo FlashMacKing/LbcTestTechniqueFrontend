@@ -37,17 +37,37 @@ const conversation = (conversationId: number, participantName: string) => ({
   },
 })
 
-const toAppProps = (props: { Component: unknown; pageProps: unknown }) => props as unknown as AppProps
+const toAppProps = (props: { Component: unknown; pageProps: unknown }, router = {}) =>
+  ({ router: { pathname: '/', asPath: '/', locale: 'fr', ...router }, ...props }) as unknown as AppProps
 
 describe('App', () => {
   it('shows the logo, linked to the home page, above the page', () => {
-    const props = { Component: () => <main>Contenu</main>, pageProps: {} } as unknown as AppProps
+    const props = toAppProps({ Component: () => <main>Contenu</main>, pageProps: {} })
 
     render(<App {...props} />)
 
     const header = within(screen.getByRole('banner'))
     expect(header.getByRole('link', { name: 'leboncoin, accueil' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('main')).toHaveTextContent('Contenu')
+  })
+
+  it('shows everything in the language of the address', () => {
+    render(<App {...toAppProps(conversation(3, 'Elodie'), { locale: 'en' })} />)
+
+    expect(screen.getByRole('link', { name: 'leboncoin, home' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Your message to Elodie' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+    expect(screen.queryByText(/[éèêà’]/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/conversations/[id]', '/conversations/3#conversation-title', '/conversations/3'],
+    ['/404', '/unknown', '/'],
+    ['/_error', '/conversations/3', '/'],
+  ])('offers the other language of %s', (pathname, asPath, href) => {
+    render(<App {...toAppProps({ Component: () => null, pageProps: {} }, { pathname, asPath })} />)
+
+    expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute('href', href)
   })
 
   it('leaves the whole screen of a phone to an open conversation', () => {
@@ -60,7 +80,7 @@ describe('App', () => {
 
   it('announces a slow navigation on every page', () => {
     jest.useFakeTimers()
-    const props = { Component: () => <main>Contenu</main>, pageProps: {} } as unknown as AppProps
+    const props = toAppProps({ Component: () => <main>Contenu</main>, pageProps: {} })
     render(<App {...props} />)
 
     act(() => {
@@ -68,7 +88,7 @@ describe('App', () => {
       jest.runAllTimers()
     })
 
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement en cours…')
+    expect(screen.getByText('Chargement en cours…')).toHaveAttribute('role', 'status')
     jest.useRealTimers()
   })
 
@@ -170,7 +190,7 @@ describe('App', () => {
       rerender(elodie)
       await answer({
         ok: true,
-        message: { id: 9, isMine: true, body: 'Toujours disponible ?', dateTime: '2021-07-08T06:00:00.000Z', dayLabel: '8 juillet 2021', timeLabel: '08:00' },
+        message: { id: 9, isMine: true, body: 'Toujours disponible ?', dateTime: '2021-07-08T06:00:00.000Z' },
       })
 
       expect(screen.queryByRole('link', { name: 'Retrouver le message' })).not.toBeInTheDocument()

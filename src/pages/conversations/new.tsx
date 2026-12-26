@@ -13,6 +13,8 @@ import { getUsers } from '@/features/users/data/getUsers'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import type { UserChoice } from '@/features/users/domain/user'
 import { reportApiError } from '@/shared/api'
+import { useTranslations } from '@/shared/i18n/LocaleContext'
+import { toLocale } from '@/shared/i18n/locales'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { SinglePanel } from '@/shared/ui/SinglePanel'
@@ -29,7 +31,7 @@ type NewConversationPageProps =
   | ({ status: 'users-error' } & ListContext)
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = async ({ req, res }) => {
+export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = async ({ req, res, locale }) => {
   preventCaching(res)
   const userId = getLoggedUserId()
   const [conversationsResult, usersResult] = await Promise.allSettled([getConversations(userId), getUsers()])
@@ -48,7 +50,7 @@ export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = 
   }
 
   const context: ListContext = {
-    conversations: toConversationSummaries(conversations, userId),
+    conversations: toConversationSummaries(conversations, userId, toLocale(locale)),
     hasHiddenConversations: rejectedConversations > 0,
   }
 
@@ -73,14 +75,16 @@ export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = 
 }
 
 function Unavailable({ title }: { title: string }) {
+  const t = useTranslations()
+
   return (
     <StatusMessage
       variant="error"
       title={title}
-      description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
+      description={t.conversations.unavailableDescription}
       action={
         <form method="get">
-          <Button type="submit">Réessayer</Button>
+          <Button type="submit">{t.common.retry}</Button>
         </form>
       }
     />
@@ -89,6 +93,8 @@ function Unavailable({ title }: { title: string }) {
 
 // The title scrolls with the people: on a phone, only the bar at the top stays
 function NewConversation({ children }: { children: ReactNode }) {
+  const t = useTranslations()
+
   return (
     <>
       <div className="shrink-0 border-b border-line px-3 py-2.5 md:hidden">
@@ -102,7 +108,7 @@ function NewConversation({ children }: { children: ReactNode }) {
             tabIndex={-1}
             className="w-fit text-2xl font-extrabold focus-visible:outline-offset-0"
           >
-            À qui voulez-vous écrire{'\u00a0'}?
+            {t.userPicker.title}
           </h1>
           {children}
         </div>
@@ -112,6 +118,7 @@ function NewConversation({ children }: { children: ReactNode }) {
 }
 
 function UserSelection({ users }: { users: UserChoice[] }) {
+  const t = useTranslations()
   const router = useRouter()
   const isMountedRef = useIsMounted()
 
@@ -119,8 +126,8 @@ function UserSelection({ users }: { users: UserChoice[] }) {
     return (
       <StatusMessage
         variant="empty"
-        title="Aucun utilisateur disponible"
-        description="Il n’y a personne à qui écrire pour le moment."
+        title={t.userPicker.emptyTitle}
+        description={t.userPicker.emptyDescription}
       />
     )
   }
@@ -144,11 +151,13 @@ function UserSelection({ users }: { users: UserChoice[] }) {
 }
 
 function NewConversationContent(props: NewConversationPageProps) {
+  const t = useTranslations()
+
   if (props.status === 'error') {
     return (
       <SinglePanel>
         <NewConversation>
-          <Unavailable title="Vos conversations sont indisponibles" />
+          <Unavailable title={t.conversations.unavailableTitle} />
         </NewConversation>
       </SinglePanel>
     )
@@ -157,7 +166,7 @@ function NewConversationContent(props: NewConversationPageProps) {
   return (
     <NewConversation>
       {props.status === 'users-error' ? (
-        <Unavailable title="Les utilisateurs sont indisponibles" />
+        <Unavailable title={t.userPicker.unavailableTitle} />
       ) : (
         <UserSelection users={props.users} />
       )}
@@ -168,10 +177,12 @@ function NewConversationContent(props: NewConversationPageProps) {
 NewConversationPage.hasOwnMobileHeader = true
 
 export default function NewConversationPage(props: NewConversationPageProps) {
+  const t = useTranslations()
+
   return (
     <>
       <Head>
-        <title>Nouvelle conversation - leboncoin</title>
+        <title>{`${t.common.newConversation} - leboncoin`}</title>
       </Head>
 
       <NewConversationContent {...props} />

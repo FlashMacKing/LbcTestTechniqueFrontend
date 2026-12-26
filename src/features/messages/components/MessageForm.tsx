@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useTranslations } from '@/shared/i18n/LocaleContext'
 import { Button } from '@/shared/ui/Button'
 import { WarningIcon } from '@/shared/ui/icons'
 import { useIsMounted } from '@/shared/useIsMounted'
@@ -19,24 +20,11 @@ interface MessageFormProps {
 
 type FormError = WriteFailure | 'empty' | 'too-long'
 
-type FormState = { status: 'idle' | 'sending' | 'sent' } | { status: 'error'; error: FormError }
-
-const errorMessages: Record<FormError, { title: string; detail?: string }> = {
-  empty: { title: 'Écrivez un message avant de l’envoyer.' },
-  'too-long': { title: `Votre message est trop long\u00a0: ${MAX_MESSAGE_LENGTH} caractères maximum.` },
-  unavailable: {
-    title: 'Message non envoyé à cause d’un problème technique.',
-    detail: 'Votre texte est gardé ci-dessous. Réessayez dans quelques instants.',
-  },
-  uncertain: {
-    title: 'Votre message a peut-être été envoyé.',
-    detail: 'Vérifiez la conversation avant de le renvoyer.',
-  },
-  'not-found': { title: 'Cette conversation n’est plus disponible.' },
-  invalid: { title: 'Ce message ne peut pas être envoyé.' },
-}
+// The text of "sent" is kept as it is: if it changed with the language, it would be announced a second time
+type FormState = { status: 'idle' | 'sending' } | { status: 'sent'; text: string } | { status: 'error'; error: FormError }
 
 export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMessage, onRestore }: MessageFormProps) {
+  const { messageForm: t } = useTranslations()
   const id = useId()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   // A ref blocks the second click at once, before React renders the new state
@@ -68,6 +56,7 @@ export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMess
   const error = state.status === 'error' ? state.error : null
   const failure = error === 'empty' || error === 'too-long' ? null : error
   const isInvalid = error !== null && failure === null
+  const errorText = error === 'too-long' ? { title: t.tooLong(MAX_MESSAGE_LENGTH), detail: '' } : error && t.errors[error]
 
   useEffect(() => {
     failureRef.current = failure
@@ -142,7 +131,7 @@ export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMess
 
     textarea.value = ''
     textarea.focus()
-    setState({ status: 'sent' })
+    setState({ status: 'sent', text: t.sent })
   }
 
   const handleSubmit = (event: FormEvent) => {
@@ -172,7 +161,7 @@ export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMess
     >
       {/* Always in the page, to be announced. The margin cancels the gap while it is empty */}
       <div role="alert" className="empty:-mb-3">
-        {error && (
+        {errorText && (
           <div
             id={errorId}
             className="flex items-center gap-3 rounded-2xl border-2 border-danger bg-danger-soft px-4 py-3"
@@ -181,11 +170,11 @@ export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMess
               <WarningIcon />
             </span>
             <p>
-              <strong className="font-bold">{errorMessages[error].title}</strong> {errorMessages[error].detail}{' '}
+              <strong className="font-bold">{errorText.title}</strong> {errorText.detail}{' '}
               {error === 'uncertain' && (
                 // "?" is the current page. A new tab keeps the text typed here
                 <a href="?" target="_blank" rel="noopener" className="inline-block py-1 font-bold underline">
-                  Vérifier dans un nouvel onglet
+                  {t.checkInNewTab}
                 </a>
               )}
             </p>
@@ -196,7 +185,7 @@ export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMess
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         <div className="min-w-0 flex-1">
           <label htmlFor={id} className="mb-1.5 line-clamp-2 font-bold wrap-anywhere">
-            Votre message à {participantName}
+            {t.label(participantName)}
           </label>
           {/* Without a name, a submit without JavaScript could never put the text in the address */}
           <textarea
@@ -212,17 +201,17 @@ export function MessageForm({ participantName, onSend, onLeaveUnsent, unsentMess
           />
         </div>
         <Button type="submit" disabled={!isHydrated} aria-disabled={isSending}>
-          {isSending ? 'Envoi…' : failure === 'unavailable' ? 'Réessayer l’envoi' : 'Envoyer'}
+          {isSending ? t.sending : failure === 'unavailable' ? t.sendAgain : t.send}
         </Button>
       </div>
       <p id={helpId} className="text-sm text-muted max-md:hidden">
-        Entrée pour envoyer, Maj + Entrée pour aller à la ligne.
+        {t.help}
       </p>
       <noscript>
-        <p className="text-sm text-muted">Activez JavaScript pour envoyer un message.</p>
+        <p className="text-sm text-muted">{t.needsJavaScript}</p>
       </noscript>
       <p role="status" className="sr-only">
-        {state.status === 'sent' && 'Message envoyé.'}
+        {state.status === 'sent' && state.text}
       </p>
     </form>
   )

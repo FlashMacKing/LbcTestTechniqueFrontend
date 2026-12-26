@@ -58,7 +58,7 @@ No gradient heroes, glass effects, emoji used as icons, identical three-card gri
 - Icon-only buttons have an accessible name. Decorative images have `alt=""`.
 - Announce new messages and errors with `aria-live="polite"` or `role="alert"`. Link a field error with `aria-describedby`.
 - Never convey information by colour alone.
-- The app's locale is `fr`: write new interface text in French unless the surrounding screen is in English or the user says otherwise.
+- Write every text in French and in English, in `src/shared/i18n`. The two lengths differ: check both on a small screen.
 
 ## 7. States
 
@@ -86,6 +86,7 @@ Extend an existing component when the new need is a variant of it. Create a new 
 | `ButtonLink` | Link that looks like the main action, to open a page |
 | `Card` | White surface of the pages without a list |
 | `ComfortMenu` | "Aa" button and its settings, in the header |
+| `LanguageLink` | Opens the same page in the other language, in the header |
 | `Header` | Logo linking to the home page, rendered once in `_app.tsx`. Hidden on a phone by the pages with `hasOwnMobileHeader` |
 | `icons` | Decorative icons, always next to a text |
 | `NavigationProgress` | Loading bar shown while a page opens, rendered once in `_app.tsx` |
