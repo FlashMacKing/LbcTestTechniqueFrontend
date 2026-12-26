@@ -18,13 +18,13 @@ If `node_modules` is missing, run `npm ci`. It installs the locked versions and 
 | Related tests | `npx --no-install jest --findRelatedTests <changed files>` |
 | All tests | `npm test` |
 | Build | `npm run build` |
-| E2E | Only if a `playwright.config.*` exists: `npx --no-install playwright test` |
+| Browser and accessibility | `npm run test:e2e`, after a build. It starts its own servers on ports 3100, 3101 and 3105 |
 
 **Types.** The check must report zero errors, in test files too.
 
 **Build: do not run it while `npm run dev` runs in the same folder.** Both write to `.next`, which breaks the running server. If port 3000 is in use, report the build as not run and why; the type check covers most of what it would find. The build ignores lint errors, so it never replaces `npm run lint`.
 
-**CI** (`.github/workflows/test.yml`) runs lint, the type check, all tests and the build on every push. Run the checks locally anyway; do not wait for CI to find a problem.
+**CI** (`.github/workflows/test.yml`) runs these checks on every push, with a minimum coverage, `npm audit` on the app's packages and CodeQL. Its last job, `Merge gate`, needs all the others. Run the checks locally anyway; do not wait for CI to find a problem. If `npm run dev` prevents the build, the browser tests run in CI only: say so.
 
 ## 3. Which checks to run
 
@@ -42,7 +42,8 @@ If `node_modules` is missing, run `npm ci`. It installs the locked versions and 
 - **Integration**: render the page or feature with Testing Library and replace only the network (`global.fetch = jest.fn()`, restored after each test). Cover success, empty, failure and retry.
 - Code that calls the API is tested with `@jest-environment node`: jsdom has no `fetch` or `AbortSignal.timeout`.
 - Query by role, label or text, as a user would. Use `findBy…` for asynchronous content.
-- `@testing-library/user-event` and `jest-axe` are not installed. Use `fireEvent`, and check accessibility with role queries and by hand.
+- `@testing-library/user-event` and `jest-axe` are not installed. Use `fireEvent`, and check accessibility with role queries.
+- **Browser**: `e2e/*.e2e.ts`, for the few journeys that matter most. Import `test` from `e2e/fixtures.ts`: it resets the data before each test and fails on browser errors. Add each new screen to `e2e/accessibility.e2e.ts`.
 - Test behaviour, not implementation details or CSS class names. Avoid large snapshots.
 - A bug fix comes with a test that fails without the fix.
 - For a refactoring, the existing tests must pass unchanged. If the area has none, first write tests of its current behaviour.

@@ -100,12 +100,15 @@ Then open http://localhost:3000.
 
 | Check | Command |
 |---|---|
-| Tests | `npm test` |
+| Tests | `npm test`, or `npm run test:coverage` for the coverage |
 | Lint | `npm run lint` |
 | Types | `npm run typecheck` |
 | Production build | `npm run build` (stop `npm run dev` first: both use the same folder) |
+| Browser and accessibility tests | `npm run test:e2e`, after a production build. The first time, run `npx playwright install chromium webkit` |
 
-GitHub Actions runs these four checks on every push.
+The browser tests start their own servers and keep their data in memory, so they never change `src/server/db.json`.
+
+GitHub Actions runs all these checks on every push, plus two security checks: known alerts in the packages of the app, and unsafe code (CodeQL). The last job, **Merge gate**, passes only if all the others do.
 
 **Settings**
 
@@ -157,7 +160,7 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 The automated tests cover the business rules, the API calls, the two routes and the pages, with a simulated network. They focus on what would hurt users most: double sending, writing in someone else's conversation, losing a text, showing a token.
 
-There are no automated tests in a real browser. The main screens were checked in Chromium at widths from 320 to 1920 pixels, with shorter checks in Firefox and WebKit.
+A few tests also run in real browsers, against the production build: Chromium at the size of a computer, and WebKit, the engine of Safari, at the size of a phone. They read a conversation, send a message, start a conversation, make the API fail, and use the app with the keyboard only. They also look for accessibility problems on each screen with axe. It finds many problems, but not all: it does not replace a test with a screen reader.
 
 ## Changes to the mock API
 
@@ -182,5 +185,5 @@ I also added Camille to `src/server/db.json`. With an API that does not have the
 1. Real authentication, and a limit on the number of requests.
 2. New messages in real time.
 3. Pagination of conversations and messages, with a change to the API.
-4. Tests in a real browser, and tests with a screen reader.
+4. Tests with a screen reader, on real phones.
 5. Error monitoring, to know about a crash before the users report it.

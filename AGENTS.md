@@ -11,7 +11,7 @@ A messaging interface for leboncoin users: list conversations, read one, send me
 - Next.js 15 with the **Pages Router**, React 19, TypeScript in strict mode, locale `fr`
 - Tailwind CSS 4, configured in `src/styles/globals.css`; no UI library
 - Mock REST API with JSON Server; no database, no real backend
-- Jest and Testing Library; no Playwright. ESLint; no Prettier
+- Jest and Testing Library, Playwright and axe in real browsers. ESLint; no Prettier
 - npm, Node 22 (`.nvmrc`)
 
 ## Commands
@@ -21,6 +21,7 @@ A messaging interface for leboncoin users: list conversations, read one, send me
 | App, port 3000 | `npm run dev` |
 | Mock API, port 3005 | `npm run start-server` |
 | Tests, lint, types, build | `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` |
+| Browser and accessibility tests, after a build | `npm run test:e2e` |
 
 How and when to run the checks is described in the `testing-code-review` skill.
 
@@ -35,6 +36,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | `src/features/<feature>/components/` | The feature's components |
 | `src/shared/` | Code used by several features: `api.ts` (API client, server only), `apiRoute.ts` (request checks and error answers of `pages/api`), `browserApi.ts` (POST from the browser to `pages/api`), `writeFailure.ts` (reasons a write can fail), `date.ts` (French dates), `validation.ts` (response checks), `pageResponse.ts` (headers and status of personal pages), `useIsMounted.ts` (late answers), `ui/` (reusable presentational components) |
 | `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
+| `e2e/` | Browser tests (`*.e2e.ts`), with their own mock API in memory. Never imported by the app |
 | `src/server/` | Mock API data and configuration; never imported by the app |
 | `docs/`, `dist/`, `index.html` | API contract and generated Swagger UI. Do not edit `dist/` |
 
