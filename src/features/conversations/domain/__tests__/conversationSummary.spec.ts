@@ -51,7 +51,7 @@ describe('toConversationSummaries', () => {
   it('keeps only the fields to display', () => {
     const conversation = createConversation({ lastMessageTimestamp: toTimestamp('2021-07-07T06:04:09Z') })
 
-    expect(toConversationSummaries([conversation], 1)).toEqual([
+    expect(toConversationSummaries([conversation], 1, 'fr')).toEqual([
       {
         id: 1,
         participantName: 'Jeremie',
@@ -59,5 +59,6 @@ describe('toConversationSummaries', () => {
         dateLabel: '7 juillet 2021',
       },
     ])
+    expect(toConversationSummaries([conversation], 1, 'en')[0].dateLabel).toBe('7 July 2021')
   })
 })

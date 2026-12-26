@@ -1,14 +1,24 @@
-const LOCALE = 'fr-FR'
+import type { Locale } from './i18n/locales'
+import { translations } from './i18n/translations'
+
 const TIME_ZONE = 'Europe/Paris'
 
-const dateFormatter = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long', timeZone: TIME_ZONE })
-const weekdayFormatter = new Intl.DateTimeFormat(LOCALE, {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  timeZone: TIME_ZONE,
+const createFormatters = (language: string) => ({
+  date: new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: TIME_ZONE }),
+  weekday: new Intl.DateTimeFormat(language, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: TIME_ZONE,
+  }),
+  time: new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: TIME_ZONE }),
 })
-const timeFormatter = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short', timeZone: TIME_ZONE })
+
+const formatters: Record<Locale, ReturnType<typeof createFormatters>> = {
+  fr: createFormatters('fr-FR'),
+  // The day before the month and 24 hours, as in France
+  en: createFormatters('en-GB'),
+}
 // This locale writes 2021-07-07
 const isoDayFormatter = new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone: TIME_ZONE })
 
@@ -22,31 +32,39 @@ export const toTimestamp = (isoDate: string): number => Date.parse(isoDate) / 10
 
 export const getNow = (): number => Math.floor(Date.now() / 1000)
 
-export const formatTime = (timestamp: number): string => timeFormatter.format(toDate(timestamp))
+export const formatTime = (timestamp: number, locale: Locale): string =>
+  formatters[locale].time.format(toDate(timestamp))
+
+const toIsoDay = (timestamp: number): string => isoDayFormatter.format(toDate(timestamp))
+
+// Between two midnights in UTC: every day has 24 hours, even when the clocks change in Paris
+const getDaysAgo = (timestamp: number, now: number): number =>
+  (Date.parse(toIsoDay(now)) - Date.parse(toIsoDay(timestamp))) / ONE_DAY_IN_MS
 
 // "aujourd’hui", "hier", "lundi 21 décembre" this year, or "7 juillet 2021"
-export const formatDay = (timestamp: number, now = getNow()): string => {
-  const day = isoDayFormatter.format(toDate(timestamp))
-  const today = isoDayFormatter.format(toDate(now))
-  // Between two midnights in UTC: every day has 24 hours, even when the clocks change in Paris
-  const daysAgo = (Date.parse(today) - Date.parse(day)) / ONE_DAY_IN_MS
+export const formatDay = (timestamp: number, locale: Locale, now = getNow()): string => {
+  const daysAgo = getDaysAgo(timestamp, now)
 
   if (daysAgo === 0) {
-    return 'aujourd’hui'
+    return translations[locale].dates.today
   }
 
   if (daysAgo === 1) {
-    return 'hier'
+    return translations[locale].dates.yesterday
   }
 
-  const isThisYear = day.slice(0, 4) === today.slice(0, 4)
+  const isThisYear = toIsoDay(timestamp).slice(0, 4) === toIsoDay(now).slice(0, 4)
+  const { weekday, date } = formatters[locale]
 
-  return (isThisYear ? weekdayFormatter : dateFormatter).format(toDate(timestamp))
+  return (isThisYear ? weekday : date).format(toDate(timestamp))
 }
 
 // The time only matters for recent dates
-export const formatRecentDate = (timestamp: number, now = getNow()): string => {
-  const day = formatDay(timestamp, now)
+export const formatRecentDate = (timestamp: number, locale: Locale, now = getNow()): string => {
+  const day = formatDay(timestamp, locale, now)
+  const daysAgo = getDaysAgo(timestamp, now)
 
-  return day === 'aujourd’hui' || day === 'hier' ? `${day} à ${formatTime(timestamp)}` : day
+  return daysAgo === 0 || daysAgo === 1
+    ? translations[locale].dates.dayAndTime(day, formatTime(timestamp, locale))
+    : day
 }

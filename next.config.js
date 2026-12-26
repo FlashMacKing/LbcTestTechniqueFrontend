@@ -30,9 +30,9 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  // Modern i18n config
+  // French at /, English at /en. The same list is in src/shared/i18n/locales.ts
   i18n: {
-    locales: ['fr'],
+    locales: ['fr', 'en'],
     defaultLocale: 'fr',
   },
   poweredByHeader: false,

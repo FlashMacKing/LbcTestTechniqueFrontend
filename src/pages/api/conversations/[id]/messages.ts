@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { getConversations } from '@/features/conversations/data/getConversations'
 import { parseConversationId } from '@/features/conversations/domain/parseConversationId'
 import { createMessage } from '@/features/messages/data/createMessage'
-import { toDisplayedMessages } from '@/features/messages/domain/displayedMessage'
+import { toSentMessage } from '@/features/messages/domain/displayedMessage'
 import { parseMessageBody } from '@/features/messages/domain/messageBody'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import { acceptJsonPost, sendWriteError } from '@/shared/apiRoute'
@@ -48,9 +48,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       timestamp: Math.floor(Date.now() / 1000),
       body,
     })
-    const [displayedMessage] = toDisplayedMessages([message], userId)
 
-    res.status(201).json({ message: displayedMessage })
+    res.status(201).json({ message: toSentMessage(message, userId) })
   } catch (error) {
     sendWriteError(res, 'Message not sent:', error)
   }

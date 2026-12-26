@@ -61,10 +61,11 @@
               "./src/features/*/components/**",
               "./src/shared/ui/**",
               "./src/shared/!(date).*",
+              "./src/shared/i18n/!(locales).*",
               "./src/styles/**",
               "./src/assets/**"
             ],
-            "message": "domain only imports domain and shared/date."
+            "message": "domain only imports domain, shared/date and shared/i18n/locales."
           },
           {
             "target": "./src/features/*/data/**",

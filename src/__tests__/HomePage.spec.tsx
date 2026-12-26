@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
+import { LocaleProvider } from '@/shared/i18n/LocaleContext'
 import HomePage from '../pages'
 
 const conversations = [
@@ -17,6 +18,16 @@ const renderPage = (props: ComponentProps<typeof HomePage>) =>
 const getList = () => within(screen.getByRole('navigation', { name: 'Conversations' }))
 
 describe('HomePage', () => {
+  it('stays in English when the user tries again', () => {
+    render(
+      <LocaleProvider value="en">
+        <HomePage status="error" />
+      </LocaleProvider>,
+    )
+
+    expect(screen.getByRole('button', { name: 'Try again' }).closest('form')).toHaveAttribute('action', '/en')
+  })
+
   it('lists the conversations in the order received', () => {
     renderPage({ status: 'success', conversations, hasHiddenConversations: false })
 

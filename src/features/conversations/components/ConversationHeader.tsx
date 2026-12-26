@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslations } from '@/shared/i18n/LocaleContext'
 import { Avatar } from '@/shared/ui/Avatar'
 import { BackLink } from './BackLink'
 
@@ -11,6 +12,8 @@ interface ConversationHeaderProps {
 }
 
 export function ConversationHeader({ title, hasAvatar = false, lastMessage, action }: ConversationHeaderProps) {
+  const t = useTranslations()
+
   return (
     <div className="flex min-h-19 shrink-0 items-center gap-2.5 border-b border-line bg-white px-3 py-2.5 md:gap-3.5 md:rounded-t-2xl md:px-6">
       <BackLink />
@@ -30,9 +33,9 @@ export function ConversationHeader({ title, hasAvatar = false, lastMessage, acti
         </h1>
         {lastMessage && (
           <p className="text-sm text-muted">
-            <span className="max-md:sr-only">{'Dernier message\u00a0: '}</span>
+            <span className="max-md:sr-only">{t.conversation.lastMessage}</span>
             <time dateTime={lastMessage.dateTime} className="max-md:block max-md:first-letter:uppercase">
-              {lastMessage.dayLabel} à {lastMessage.timeLabel}
+              {t.dates.dayAndTime(lastMessage.dayLabel, lastMessage.timeLabel)}
             </time>
           </p>
         )}

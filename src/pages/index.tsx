@@ -6,6 +6,8 @@ import { getConversations } from '@/features/conversations/data/getConversations
 import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
 import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import { reportApiError } from '@/shared/api'
+import { useLocale, useTranslations } from '@/shared/i18n/LocaleContext'
+import { getHomePath, toLocale } from '@/shared/i18n/locales'
 import { preventCaching, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { ButtonLink } from '@/shared/ui/ButtonLink'
@@ -16,7 +18,7 @@ type HomePageProps =
   | { status: 'success'; conversations: ConversationSummary[]; hasHiddenConversations: boolean }
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ req, res }) => {
+export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ req, res, locale }) => {
   preventCaching(res)
   const userId = getLoggedUserId()
 
@@ -30,7 +32,7 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
     return {
       props: {
         status: 'success',
-        conversations: toConversationSummaries(conversations, userId),
+        conversations: toConversationSummaries(conversations, userId, toLocale(locale)),
         hasHiddenConversations: rejectedCount > 0,
       },
     }
@@ -43,13 +45,16 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
 }
 
 function HomeContent(props: HomePageProps) {
+  const locale = useLocale()
+  const t = useTranslations()
+
   if (props.status === 'success' && props.conversations.length > 0) {
     return (
       <div className="m-auto w-full max-w-2xl px-4 py-6 md:px-6">
         <StatusMessage
           variant="empty"
-          title="Sélectionnez une conversation"
-          description="Choisissez un échange dans la liste pour lire ses messages."
+          title={t.conversations.selectTitle}
+          description={t.conversations.selectDescription}
         />
       </div>
     )
@@ -57,25 +62,25 @@ function HomeContent(props: HomePageProps) {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-6">
-      <h1 className="mb-4 text-2xl font-extrabold">Messages</h1>
+      <h1 className="mb-4 text-2xl font-extrabold">{t.conversations.pageTitle}</h1>
       <Card>
         {props.status === 'error' ? (
           <StatusMessage
             variant="error"
-            title="Vos conversations sont indisponibles"
-            description="Un problème technique nous empêche de les afficher. Réessayez dans quelques instants."
+            title={t.conversations.unavailableTitle}
+            description={t.conversations.unavailableDescription}
             action={
-              <form action="/" method="get">
-                <Button type="submit">Réessayer</Button>
+              <form action={getHomePath(locale)} method="get">
+                <Button type="submit">{t.common.retry}</Button>
               </form>
             }
           />
         ) : (
           <StatusMessage
             variant="empty"
-            title="Aucune conversation"
-            description="Vos échanges avec les autres utilisateurs apparaîtront ici."
-            action={<ButtonLink href="/conversations/new">Nouvelle conversation</ButtonLink>}
+            title={t.conversations.emptyTitle}
+            description={t.conversations.emptyDescription}
+            action={<ButtonLink href="/conversations/new">{t.common.newConversation}</ButtonLink>}
           />
         )}
       </Card>
@@ -84,11 +89,13 @@ function HomeContent(props: HomePageProps) {
 }
 
 export default function HomePage(props: HomePageProps) {
+  const t = useTranslations()
+
   return (
     <>
       <Head>
-        <title>Messages - leboncoin</title>
-        <meta name="description" content="Retrouvez vos échanges avec les autres utilisateurs de leboncoin." />
+        <title>{`${t.conversations.pageTitle} - leboncoin`}</title>
+        <meta name="description" content={t.conversations.pageDescription} />
       </Head>
 
       <HomeContent {...props} />

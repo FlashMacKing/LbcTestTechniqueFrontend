@@ -7,20 +7,21 @@ import {
   type Comfort,
   type TextSize,
 } from '../comfort'
+import { useTranslations } from '../i18n/LocaleContext'
 import { iconButtonClass } from './Button'
 import { CloseIcon, TextSizeIcon } from './icons'
 
-const textSizes: { value: TextSize; label: string; letterClass: string }[] = [
-  { value: 'normal', label: 'Normale', letterClass: 'text-[18px]' },
-  { value: 'large', label: 'Grande', letterClass: 'text-[24px]' },
-  { value: 'x-large', label: 'Très grande', letterClass: 'text-[30px]' },
+const textSizes: { value: TextSize; letterClass: string }[] = [
+  { value: 'normal', letterClass: 'text-[18px]' },
+  { value: 'large', letterClass: 'text-[24px]' },
+  { value: 'x-large', letterClass: 'text-[30px]' },
 ]
 
-const choices: { key: 'hasReadableFont' | 'hasMoreSpace' | 'hasQuickReplies'; label: string }[] = [
-  { key: 'hasReadableFont', label: 'Police plus lisible' },
-  { key: 'hasMoreSpace', label: 'Plus d’espace' },
-  { key: 'hasQuickReplies', label: 'Réponses rapides' },
-]
+const choices = [
+  { key: 'hasReadableFont', label: 'readableFont' },
+  { key: 'hasMoreSpace', label: 'moreSpace' },
+  { key: 'hasQuickReplies', label: 'quickReplies' },
+] as const
 
 const applyComfort = (comfort: Comfort) =>
   Object.entries(toComfortAttributes(comfort)).forEach(([name, value]) =>
@@ -28,6 +29,7 @@ const applyComfort = (comfort: Comfort) =>
   )
 
 export function ComfortMenu() {
+  const { comfort: t } = useTranslations()
   const id = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [comfort, setComfort] = useState(defaultComfort)
@@ -61,12 +63,12 @@ export function ComfortMenu() {
       <button
         type="button"
         aria-haspopup="dialog"
-        title="Confort de lecture"
+        title={t.title}
         onClick={() => dialogRef.current?.showModal()}
         className={iconButtonClass}
       >
         <TextSizeIcon />
-        <span className="sr-only">Confort de lecture</span>
+        <span className="sr-only">{t.title}</span>
       </button>
       {/* The browser keeps the focus inside, closes it with Escape, then gives the focus back to the button */}
       <dialog
@@ -78,17 +80,17 @@ export function ComfortMenu() {
         <div className="flex flex-col gap-3 py-3 pr-3 pl-5 max-md:pb-6">
           <div className="flex items-center justify-between gap-3">
             <h2 id={`${id}-title`} className="text-lg font-bold">
-              Confort de lecture
+              {t.title}
             </h2>
             <button type="button" onClick={close} className={iconButtonClass}>
               <CloseIcon />
-              <span className="sr-only">Fermer</span>
+              <span className="sr-only">{t.close}</span>
             </button>
           </div>
           <fieldset className="mr-2">
-            <legend className="mb-2 text-sm text-muted">Taille du texte</legend>
+            <legend className="mb-2 text-sm text-muted">{t.textSize}</legend>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(3.9rem,1fr))] gap-2">
-              {textSizes.map(({ value, label, letterClass }) => (
+              {textSizes.map(({ value, letterClass }) => (
                 <label
                   key={value}
                   className="relative flex min-h-19 cursor-pointer flex-col items-center justify-end gap-0.5 rounded-2xl border-2 border-control py-2 text-center text-sm not-has-checked:hover:bg-soft has-checked:border-ink has-checked:bg-ink has-checked:font-bold has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus forced-colors:has-checked:border-[Highlight]"
@@ -103,7 +105,7 @@ export function ComfortMenu() {
                   <span aria-hidden="true" className={`leading-none font-extrabold ${letterClass}`}>
                     A
                   </span>
-                  <span className="wrap-anywhere">{label}</span>
+                  <span className="wrap-anywhere">{t.textSizes[value]}</span>
                 </label>
               ))}
             </div>
@@ -112,7 +114,7 @@ export function ComfortMenu() {
             {choices.map(({ key, label }) => (
               <li key={key}>
                 <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 py-1">
-                  {label}
+                  {t[label]}
                   <input
                     type="checkbox"
                     checked={comfort[key]}

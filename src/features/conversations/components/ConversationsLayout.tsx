@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { useLocale, useTranslations } from '@/shared/i18n/LocaleContext'
 import { matchesSearch } from '@/shared/search'
 import { mainIconButtonClass } from '@/shared/ui/Button'
 import { PlusIcon } from '@/shared/ui/icons'
@@ -31,6 +32,8 @@ export function ConversationsLayout({
   isDetailOpen,
   children,
 }: ConversationsLayoutProps) {
+  const locale = useLocale()
+  const t = useTranslations()
   const [sentDates, setSentDates] = useState<Record<number, string>>({})
   const showLastMessage = useCallback<ShowLastMessage>(
     (conversationId, dateTime) => setSentDates((current) => ({ ...current, [conversationId]: dateTime })),
@@ -38,8 +41,8 @@ export function ConversationsLayout({
   )
   const [query, setQuery] = useState('')
   const isSearching = query.trim() !== ''
-  const foundConversations = updateLastMessageDates(conversations, sentDates).filter(({ participantName }) =>
-    matchesSearch(participantName, query),
+  const foundConversations = updateLastMessageDates(conversations, sentDates, locale).filter(
+    ({ participantName }) => matchesSearch(participantName, query),
   )
   // The open detail holds the h1
   const Heading = isDetailOpen ? 'h2' : 'h1'
@@ -48,7 +51,7 @@ export function ConversationsLayout({
     // From md, a minimum height: on a phone held sideways, the page scrolls instead of the cards overflowing
     <main className="relative mx-auto grid min-h-0 w-full md:min-h-[calc(16rem+300px)] max-w-[1440px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-[290px_minmax(0,1fr)] md:gap-4 md:px-6 md:pt-4 md:pb-5 lg:grid-cols-[350px_minmax(0,1fr)]">
       <nav
-        aria-label="Conversations"
+        aria-label={t.conversations.listLabel}
         // On mobile, invisible instead of hidden: display none would lose the scroll position of the list
         className={`flex min-h-0 flex-col border-line bg-white md:rounded-2xl md:border ${
           isDetailOpen ? 'max-md:invisible max-md:absolute max-md:inset-0' : 'max-md:relative'
@@ -56,19 +59,19 @@ export function ConversationsLayout({
       >
         <div className="flex flex-col gap-3.5 px-4 pt-5 pb-3.5 md:px-5">
           <div className="flex min-h-12 items-center justify-between gap-3 md:relative">
-            <Heading className="text-2xl font-extrabold">Messages</Heading>
+            <Heading className="text-2xl font-extrabold">{t.conversations.pageTitle}</Heading>
             {/* On a phone, at the bottom of the screen, close to the thumb */}
             <Link
               href="/conversations/new"
-              title="Nouvelle conversation"
+              title={t.common.newConversation}
               className={`${mainIconButtonClass} max-md:absolute max-md:right-4.5 max-md:bottom-5.5 max-md:z-10 max-md:size-16 max-md:shadow-lg`}
             >
               <PlusIcon />
-              <span className="sr-only">Nouvelle conversation</span>
+              <span className="sr-only">{t.common.newConversation}</span>
             </Link>
             {isDetailOpen && activeConversationId === undefined && <ConversationShortcut />}
           </div>
-          {conversations.length > 0 && <SearchField label="Chercher une personne" onSearch={setQuery} />}
+          {conversations.length > 0 && <SearchField label={t.conversations.search} onSearch={setQuery} />}
         </div>
         {/* Firefox gives a scrollable area its own tab stop: its outline must stay inside.
             On a phone, the space at the bottom keeps the last row above the round button */}
@@ -76,22 +79,18 @@ export function ConversationsLayout({
           {foundConversations.length > 0 && (
             <ConversationList conversations={foundConversations} activeConversationId={activeConversationId} />
           )}
-          {conversations.length === 0 && <p className="px-2.5 text-muted">Aucune conversation</p>}
+          {conversations.length === 0 && <p className="px-2.5 text-muted">{t.conversations.emptyTitle}</p>}
           <div role="status">
             {isSearching && foundConversations.length === 0 && (
-              <p className="px-2.5">Personne ne porte ce nom dans vos conversations.</p>
+              <p className="px-2.5">{t.conversations.noneFound}</p>
             )}
             {isSearching && foundConversations.length > 0 && (
-              <p className="sr-only">
-                {foundConversations.length === 1
-                  ? '1 conversation trouvée'
-                  : `${foundConversations.length} conversations trouvées`}
-              </p>
+              <p className="sr-only">{t.conversations.found(foundConversations.length)}</p>
             )}
           </div>
           {hasHiddenConversations && (
             <p className="mt-2 border-t border-line px-2.5 pt-3.5 text-sm text-muted">
-              Certaines conversations n’ont pas pu être affichées.
+              {t.conversations.someHidden}
             </p>
           )}
         </div>

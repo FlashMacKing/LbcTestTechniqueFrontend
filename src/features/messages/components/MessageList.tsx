@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useTranslations } from '@/shared/i18n/LocaleContext'
 import { groupByDay, type DisplayedMessage } from '../domain/displayedMessage'
 import { MessageBubble } from './MessageBubble'
 
@@ -8,6 +9,7 @@ interface MessageListProps {
 }
 
 export function MessageList({ messages, participantName }: MessageListProps) {
+  const t = useTranslations()
   const regionRef = useRef<HTMLElement>(null)
   const lastMessage = messages.at(-1)
   const myLastMessageId = lastMessage?.isMine ? lastMessage.id : null
@@ -23,7 +25,7 @@ export function MessageList({ messages, participantName }: MessageListProps) {
     // flex-col-reverse opens the region on the latest message
     <section
       ref={regionRef}
-      aria-label="Messages"
+      aria-label={t.messages.listLabel}
       tabIndex={0}
       className="relative flex min-h-48 flex-1 flex-col-reverse overflow-y-auto focus-visible:-outline-offset-3"
     >
@@ -36,7 +38,7 @@ export function MessageList({ messages, participantName }: MessageListProps) {
               {day.messages.map((message) => (
                 <MessageBubble
                   key={message.id}
-                  author={message.isMine ? 'Vous' : participantName}
+                  author={message.isMine ? t.messages.you : participantName}
                   isMine={message.isMine}
                   isLast={message === lastMessage}
                   body={message.body}

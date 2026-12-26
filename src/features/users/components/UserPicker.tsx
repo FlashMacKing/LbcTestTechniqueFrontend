@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { useTranslations } from '@/shared/i18n/LocaleContext'
 import { matchesSearch } from '@/shared/search'
 import { getPersonRowClass, personListClass, PersonRow } from '@/shared/ui/PersonRow'
 import { SearchField } from '@/shared/ui/SearchField'
@@ -10,12 +11,8 @@ interface UserPickerProps {
   onSelect: (id: number) => Promise<WriteFailure | null>
 }
 
-const sections = [
-  { title: 'Première conversation', detail: 'Commencer à écrire', hasConversation: false },
-  { title: 'Vous vous parlez déjà', detail: 'Reprendre la conversation', hasConversation: true },
-]
-
 export function UserPicker({ users, onSelect }: UserPickerProps) {
+  const { userPicker: t } = useTranslations()
   const id = useId()
   // A ref blocks the second click at once, before React renders the new state
   const isOpeningRef = useRef(false)
@@ -23,6 +20,10 @@ export function UserPicker({ users, onSelect }: UserPickerProps) {
   const [failure, setFailure] = useState<WriteFailure | null>(null)
   const [query, setQuery] = useState('')
   const foundUsers = users.filter(({ nickname }) => matchesSearch(nickname, query))
+  const sections = [
+    { title: t.firstConversation, detail: t.startWriting, hasConversation: false },
+    { title: t.existingConversation, detail: t.resume, hasConversation: true },
+  ]
 
   const handleSelect = async (userId: number) => {
     if (isOpeningRef.current) {
@@ -43,19 +44,17 @@ export function UserPicker({ users, onSelect }: UserPickerProps) {
       <div role="alert" className="empty:-mb-5.5">
         {failure && (
           <p className="rounded-2xl border-2 border-danger bg-danger-soft px-4 py-3 font-bold">
-            {failure === 'not-found'
-              ? 'Cet utilisateur n’est plus disponible.'
-              : 'La conversation n’a pas pu être ouverte. Réessayez dans quelques instants.'}
+            {failure === 'not-found' ? t.userNotFound : t.notOpened}
           </p>
         )}
       </div>
-      <SearchField label="Nom de la personne" onSearch={setQuery} />
+      <SearchField label={t.search} onSearch={setQuery} />
       {sections.map(({ title, detail, hasConversation }) => {
         const sectionUsers = foundUsers.filter((user) => user.hasConversation === hasConversation)
 
         return (
           sectionUsers.length > 0 && (
-            <section key={title} aria-labelledby={`${id}-${hasConversation}`}>
+            <section key={String(hasConversation)} aria-labelledby={`${id}-${hasConversation}`}>
               <h2 id={`${id}-${hasConversation}`} className="mb-1 text-lg font-bold">
                 {title}
               </h2>
@@ -69,7 +68,7 @@ export function UserPicker({ users, onSelect }: UserPickerProps) {
                       onClick={() => void handleSelect(user.id)}
                       className={getPersonRowClass()}
                     >
-                      <PersonRow name={user.nickname} detail={openingId === user.id ? 'Ouverture…' : detail} />
+                      <PersonRow name={user.nickname} detail={openingId === user.id ? t.opening : detail} />
                     </button>
                   </li>
                 ))}
@@ -79,12 +78,10 @@ export function UserPicker({ users, onSelect }: UserPickerProps) {
         )
       })}
       <div role="status">
-        {openingId !== null && <p className="sr-only">Ouverture…</p>}
-        {foundUsers.length === 0 && <p>Personne ne porte ce nom.</p>}
+        {openingId !== null && <p className="sr-only">{t.opening}</p>}
+        {foundUsers.length === 0 && <p>{t.noneFound}</p>}
         {query.trim() !== '' && foundUsers.length > 0 && (
-          <p className="sr-only">
-            {foundUsers.length === 1 ? '1 personne trouvée' : `${foundUsers.length} personnes trouvées`}
-          </p>
+          <p className="sr-only">{t.found(foundUsers.length)}</p>
         )}
       </div>
     </div>
