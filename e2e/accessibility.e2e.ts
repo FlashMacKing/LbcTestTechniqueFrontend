@@ -4,6 +4,9 @@ import { APP_URL, APP_WITHOUT_API_URL } from './servers'
 import { expect, test } from './fixtures'
 
 const screens = [
+  { name: 'welcome', path: '/welcome' },
+  { name: 'welcome in English', path: '/en/welcome' },
+  { name: 'welcome, after a failure', path: '/welcome?error=1' },
   { name: 'list', path: '/' },
   { name: 'conversation', path: '/conversations/1' },
   { name: 'new conversation', path: '/conversations/new' },
@@ -11,6 +14,7 @@ const screens = [
   { name: 'conversation in English', path: '/en/conversations/1' },
   { name: 'page not found', path: '/conversations/unknown' },
   { name: 'API down', path: APP_WITHOUT_API_URL },
+  { name: 'welcome with the API down', path: `${APP_WITHOUT_API_URL}/welcome` },
 ]
 
 const getAccessibilityIssues = async (page: Page) => {

@@ -7,6 +7,8 @@ export interface ConversationSummary {
   participantName: string
   dateTime: string
   dateLabel: string
+  // The last message comes from the other person
+  isLastMessageReceived?: true
 }
 
 export const getOtherParticipantName = (conversation: Conversation, userId: number): string =>
@@ -25,6 +27,8 @@ export const toConversationSummaries = (
     participantName: getOtherParticipantName(conversation, userId),
     dateTime: toIsoDate(conversation.lastMessageTimestamp),
     dateLabel: formatRecentDate(conversation.lastMessageTimestamp, locale),
+    ...(conversation.lastMessageAuthorId !== undefined &&
+      conversation.lastMessageAuthorId !== userId && { isLastMessageReceived: true }),
   }))
 
 // Applies the dates of the messages sent since the list was loaded, by conversation id
@@ -38,7 +42,22 @@ export const updateLastMessageDates = (
       const sentAt = Date.parse(sentDates[conversation.id])
 
       return sentAt > Date.parse(conversation.dateTime)
-        ? { ...conversation, dateTime: sentDates[conversation.id], dateLabel: formatRecentDate(sentAt / 1000, locale) }
+        ? {
+            ...conversation,
+            dateTime: sentDates[conversation.id],
+            dateLabel: formatRecentDate(sentAt / 1000, locale),
+            isLastMessageReceived: undefined,
+          }
         : conversation
     })
     .sort((a, b) => Date.parse(b.dateTime) - Date.parse(a.dateTime) || b.id - a.id)
+
+// The conversations whose last message was received after the last one seen. The dates are by conversation id
+export const findNewMessages = (
+  conversations: ConversationSummary[],
+  seenDates: Record<number, string>,
+): ConversationSummary[] =>
+  conversations.filter(
+    ({ id, dateTime, isLastMessageReceived }) =>
+      isLastMessageReceived && !(Date.parse(dateTime) <= Date.parse(seenDates[id])),
+  )

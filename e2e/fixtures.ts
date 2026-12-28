@@ -1,5 +1,8 @@
 import { expect, test as base } from '@playwright/test'
-import { MOCK_API_URL } from './servers'
+import { APP_URL, MOCK_API_URL } from './servers'
+
+// The cookie written by the welcome page
+export const createUserCookie = (user: string) => ({ name: 'user', value: encodeURIComponent(user), url: APP_URL })
 
 interface MockApi {
   refuseWrites: () => Promise<void>
@@ -7,7 +10,16 @@ interface MockApi {
   countMessages: (body: string) => Promise<number>
 }
 
-export const test = base.extend<{ mockApi: MockApi; pageErrors: string[] }>({
+export const test = base.extend<{ mockApi: MockApi; pageErrors: string[]; user: string | null }>({
+  // Who uses the app. null is a visitor who has not said who they are yet
+  user: ['1:Thibaut', { option: true }],
+  context: async ({ context, user }, provide) => {
+    if (user) {
+      await context.addCookies([createUserCookie(user)])
+    }
+
+    await provide(context)
+  },
   // Every test starts from the original data
   mockApi: [
     async ({ request }, use) => {

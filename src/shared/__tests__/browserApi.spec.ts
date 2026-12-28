@@ -36,6 +36,7 @@ describe('postToApp', () => {
     [400, 'invalid'],
     [403, 'invalid'],
     [413, 'invalid'],
+    [401, 'other-user'],
     [404, 'not-found'],
     [503, 'unavailable'],
     [500, 'uncertain'],

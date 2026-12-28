@@ -44,7 +44,8 @@ const hiddenConversationsNotice = 'Certaines conversations n’ont pas pu être 
 const createPage = (props: PageProps) => ConversationPage.getLayout(<ConversationPage {...props} />, props)
 const renderPage = (props: PageProps) => render(createPage(props))
 
-const success: SuccessProps = { status: 'success', ...context, messages: [mine, theirs], hasHiddenMessages: false }
+const user = { id: 1, nickname: 'Thibaut' }
+const success: SuccessProps = { status: 'success', user, ...context, messages: [mine, theirs], hasHiddenMessages: false }
 const renderConversation = (overrides: Partial<SuccessProps> = {}) => renderPage({ ...success, ...overrides })
 
 const getList = () => within(screen.getByRole('navigation', { name: 'Conversations' }))
@@ -212,7 +213,7 @@ describe('ConversationPage', () => {
 
       await send()
 
-      expect(sendMessage).toHaveBeenCalledWith(1, sent.body)
+      expect(sendMessage).toHaveBeenCalledWith(1, 1, sent.body)
       expectBodies(mine.body, theirs.body, sent.body)
       expect(screen.getByText(/^Dernier message/).parentElement).toHaveTextContent('Dernier message : aujourd’hui à 11:04')
 

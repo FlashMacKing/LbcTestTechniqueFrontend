@@ -11,6 +11,7 @@ export const toLocale = (value?: string): Locale => locales.find((locale) => loc
 
 // next/link and the router add the language by themselves: only for the addresses they do not write
 export const getHomePath = (locale: Locale): string => (locale === defaultLocale ? '/' : `/${locale}`)
+export const getWelcomePath = (locale: Locale): string => (locale === defaultLocale ? '/welcome' : `/${locale}/welcome`)
 
 // "/en/conversations/1" gives "/conversations/1", and "/en" gives "/"
 export const removeLocale = (path: string): string => {

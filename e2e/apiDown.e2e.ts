@@ -11,6 +11,13 @@ test('explains that the conversations are unavailable', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Réessayer' })).toBeVisible()
 })
 
+test('explains that nobody can be chosen', async ({ page }) => {
+  const response = await page.goto('/welcome')
+
+  expect(response?.status()).toBe(503)
+  await expect(page.getByText('Les utilisateurs sont indisponibles')).toBeVisible()
+})
+
 test('explains that a conversation is unavailable', async ({ page }) => {
   const response = await page.goto('/conversations/2')
 

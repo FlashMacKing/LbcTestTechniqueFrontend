@@ -6,6 +6,10 @@ const TIMEOUT_MS = 13_000
 type PostResult = { ok: true; data: unknown } | { ok: false; failure: WriteFailure }
 
 const getFailure = (status: number): WriteFailure => {
+  if (status === 401) {
+    return 'other-user'
+  }
+
   if (status === 404) {
     return 'not-found'
   }

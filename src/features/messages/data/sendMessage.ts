@@ -30,9 +30,9 @@ const parseSentMessage = (data: unknown): SentMessage | null => {
   return { id, isMine, body, dateTime }
 }
 
-// Runs in the browser
-export const sendMessage = async (conversationId: number, body: string): Promise<SendMessageResult> => {
-  const result = await postToApp(`/api/conversations/${conversationId}/messages`, { body })
+// Runs in the browser. userId is the person the page was opened for: the server refuses if it is now someone else
+export const sendMessage = async (userId: number, conversationId: number, body: string): Promise<SendMessageResult> => {
+  const result = await postToApp(`/api/conversations/${conversationId}/messages`, { userId, body })
 
   if (!result.ok) {
     return result

@@ -31,11 +31,11 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | Path | Content |
 |---|---|
 | `src/pages/` | Routes only: load data, pick the state, compose components |
-| `src/pages/api/` | Routes the browser calls to write: check the request and the owner, then call the `data` functions |
+| `src/pages/api/` | Routes the browser calls to write: check the request and the owner, then call the `data` functions. `session.ts` keeps the person chosen on the welcome page, `live-updates.ts` sends what changes (Server-Sent Events) |
 | `src/features/<feature>/domain/` | Types and pure business rules, in plain TypeScript |
 | `src/features/<feature>/data/` | API calls and response checks. `sendMessage` and `openConversation` run in the browser, the others on the server |
 | `src/features/<feature>/components/` | The feature's components |
-| `src/shared/` | Code used by several features: `api.ts` (API client, server only), `apiRoute.ts` (request checks and error answers of `pages/api`), `browserApi.ts` (POST from the browser to `pages/api`), `writeFailure.ts` (reasons a write can fail), `comfort.ts` (comfort choices: cookie and `<html>` attributes), `search.ts` (search by name), `date.ts` (dates in the language of the page, such as “hier”), `validation.ts` (response checks), `pageResponse.ts` (headers and status of personal pages), `useIsMounted.ts` (late answers), `ui/` (reusable presentational components) |
+| `src/shared/` | Code used by several features: `api.ts` (API client, server only), `apiRoute.ts` (request checks and error answers of `pages/api`), `browserApi.ts` (POST from the browser to `pages/api`), `writeFailure.ts` (reasons a write can fail), `comfort.ts` (comfort choices: cookie and `<html>` attributes), `search.ts` (search by name), `date.ts` (dates in the language of the page, such as “hier”), `validation.ts` (response checks), `pageResponse.ts` (headers, status and redirection of personal pages), `pageProps.ts` (props read by `_app.tsx`), `liveUpdates.ts` and `useLiveProps.ts` (real time in the browser), `changeSignal.ts` (real time on the server), `useIsMounted.ts` (late answers), `ui/` (reusable presentational components) |
 | `src/shared/i18n/` | `fr.ts` and `en.ts` (every text of the interface), `translations.ts` (both together), `locales.ts` (list of languages, addresses, cookie), `LocaleContext.tsx` (`useTranslations`, `useLocale`) |
 | `src/assets/fonts/` | Nunito Sans and Atkinson Hyperlegible Next, with their licences. Loaded in `_app.tsx`, never from another site |
 | `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
@@ -47,7 +47,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 ## Import rules
 
 - Features: `conversations`, `messages`, `users`. Every file goes in `domain`, `data` or `components` (hooks in `components`). Create a folder only when a file goes in it.
-- `domain` imports only `domain`, `shared/date` and `shared/i18n/locales`: no React, Next.js or `fetch`. `data` may use `domain` and `shared`. `components` may use `domain` and `shared`, never `data`, `fetch` or the API clients (`api.ts`, `apiRoute.ts`, `browserApi.ts` in `src/shared`).
+- `domain` imports only `domain`, `shared/date` and `shared/i18n/locales`: no React, Next.js or `fetch`. `data` may use `domain` and `shared`. `components` may use `domain` and `shared`, never `data`, `fetch` or the API clients (`api.ts`, `apiRoute.ts`, `browserApi.ts`, `changeSignal.ts` in `src/shared`).
 - `shared/ui` follows the same rule as `components`: no `fetch`, no API client.
 - `shared` never imports a feature. Features never import each other; pages combine them. Only tests in `src/__tests__/` import pages.
 - Relative imports inside a feature, `@/` everywhere else. No barrel `index.ts`: it can pull server code into the browser bundle.
@@ -60,6 +60,8 @@ How and when to run the checks is described in the `testing-code-review` skill.
 - TypeScript: no `any`, no `@ts-ignore`; reuse the types in each feature's `domain`; `import type` for types.
 - Components: one purpose each; small props; presentation separate from data access.
 - Data: components never call `fetch` directly; API calls live in the feature's `data` folder; handle loading, empty, error and success.
+- Logged-in user: `readLoggedUser(req.cookies)` in a page, `readExpectedUser` in an API route. Without one, a page redirects to `/welcome`. This is a choice, not an authentication.
+- Real time: a page that returns `liveUpdatesPath` receives its changed props by itself, through `_app.tsx`.
 - Texts: never written in a component. Add them to `fr.ts` and `en.ts`, then read them with `useTranslations()`. Domain functions that write a date receive the `locale`. API routes return no text to display.
 - Styling: Tailwind utilities, mobile first, colours from the `@theme` tokens. Reuse `src/shared/ui` before writing a new component.
 - Layout: from `md`, the list on the left and the detail on the right (`ConversationsLayout`, through each page's `getLayout`); below, one screen at a time.

@@ -14,7 +14,7 @@ grep -rnE "fetch\(|axios|swr|react-query|getServerSideProps|getStaticProps|db\.j
 cat src/server/routes.json package.json
 ```
 
-When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations and messages on the server, in `getServerSideProps`, through `getConversations`, `getMessages` and `getUsers` (`src/features/<feature>/data/`) and the API client `src/shared/api.ts`. The browser writes through the app's own routes in `src/pages/api`.
+When this skill was written: `json-server` 0.17 is a dev dependency and serves `src/server/db.json` on port **3005** (`npm run start-server`), `docs/api-swagger.yaml` documents the contract, and the application reads the conversations and messages on the server, in `getServerSideProps`, through `getConversations`, `getMessages` and `getUsers` (`src/features/<feature>/data/`) and the API client `src/shared/api.ts`. The browser writes through the app's own routes in `src/pages/api`, and receives the changes from `src/pages/api/live-updates.ts`.
 
 ## 2. What the mock API really does
 
@@ -55,7 +55,7 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 - Read a list with `apiGetList(path, parseRow)`: it drops and counts the malformed rows, and fails when none is valid.
 - The base URL is `API_URL`, defaulting to `http://localhost:3005` (see `.env.example`). It is server-only: never prefix it with `NEXT_PUBLIC_`.
 - Use native `fetch`. A data library needs a justification in the plan.
-- Get the current user from `getLoggedUserId()`; never write the id by hand.
+- Get the current user from the cookie of the request, with `readLoggedUser` or `readExpectedUser` (`src/features/users/data/loggedUser.ts`); never write the id by hand.
 - Do not import `db.json` in the application: it would put all data, tokens included, in the bundle and bypass the API. Importing JSON is fine for static, public configuration.
 - Supabase was added at the user's request. Never add another backend or database unless the user explicitly asks.
 

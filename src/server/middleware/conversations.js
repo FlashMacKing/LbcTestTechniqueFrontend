@@ -1,11 +1,17 @@
-// The API never updates this date, so take the most recent message into account
-const getLastMessageTimestamp = (conversation, messages) =>
-  messages
-    .filter(({ conversationId }) => conversationId === conversation.id)
-    .reduce(
-      (latest, { timestamp }) => (timestamp > latest ? timestamp : latest),
-      conversation.lastMessageTimestamp
-    )
+// The API never updates the date, so take the most recent message into account. Its author is added
+const addLastMessage = (conversation, messages) => {
+  const lastMessage = messages
+    .filter(({ conversationId, timestamp }) => conversationId === conversation.id && timestamp > 0)
+    .sort((a, b) => b.timestamp - a.timestamp || b.id - a.id)[0]
+
+  return lastMessage
+    ? {
+        ...conversation,
+        lastMessageTimestamp: Math.max(lastMessage.timestamp, conversation.lastMessageTimestamp),
+        lastMessageAuthorId: lastMessage.authorId,
+      }
+    : conversation
+}
 
 // Need this middleware to catch some requests
 // and return both conversations where userId is sender or recipient
@@ -16,7 +22,7 @@ module.exports = (req, res, next) => {
     const { conversations = [], messages = [] } = req.app.db.getState()
     const result = conversations
       .filter(conv => conv.senderId == userId || conv.recipientId == userId)
-      .map(conv => ({ ...conv, lastMessageTimestamp: getLastMessageTimestamp(conv, messages) }))
+      .map(conv => addLastMessage(conv, messages))
 
     res.status(200).json(result)
     return

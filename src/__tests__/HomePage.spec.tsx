@@ -69,18 +69,21 @@ describe('HomePage', () => {
     const search = (value: string) =>
       fireEvent.change(screen.getByRole('searchbox', { name: 'Chercher une personne' }), { target: { value } })
 
+    // The other one announces the new messages
+    const [searchStatus] = screen.getAllByRole('status')
+
     search('élo')
     expect(getList().getAllByRole('listitem')).toHaveLength(1)
     expect(getList().getByText('Elodie')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('1 conversation trouvée')
+    expect(searchStatus).toHaveTextContent('1 conversation trouvée')
 
     search('zoé')
     expect(getList().queryByRole('listitem')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Personne ne porte ce nom dans vos conversations.')
+    expect(searchStatus).toHaveTextContent('Personne ne porte ce nom dans vos conversations.')
 
     search('')
     expect(getList().getAllByRole('listitem')).toHaveLength(2)
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(searchStatus).toBeEmptyDOMElement()
   })
 
   it('says when some conversations are hidden', () => {

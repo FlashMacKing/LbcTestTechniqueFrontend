@@ -44,7 +44,7 @@ export function UserPicker({ users, onSelect }: UserPickerProps) {
       <div role="alert" className="empty:-mb-5.5">
         {failure && (
           <p className="rounded-2xl border-2 border-danger bg-danger-soft px-4 py-3 font-bold">
-            {failure === 'not-found' ? t.userNotFound : t.notOpened}
+            {failure === 'not-found' ? t.userNotFound : failure === 'other-user' ? t.otherUser : t.notOpened}
           </p>
         )}
       </div>

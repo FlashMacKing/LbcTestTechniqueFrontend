@@ -11,14 +11,14 @@ describe('sendMessage', () => {
   it('sends only the text and returns the message to display', async () => {
     post.mockResolvedValue({ ok: true, data: { message: { ...message, authorId: 1 } } })
 
-    await expect(sendMessage(7, 'Bonjour')).resolves.toEqual({ ok: true, message })
-    expect(post).toHaveBeenCalledWith('/api/conversations/7/messages', { body: 'Bonjour' })
+    await expect(sendMessage(1, 7, 'Bonjour')).resolves.toEqual({ ok: true, message })
+    expect(post).toHaveBeenCalledWith('/api/conversations/7/messages', { userId: 1, body: 'Bonjour' })
   })
 
   it('passes the failure on', async () => {
     post.mockResolvedValue({ ok: false, failure: 'unavailable' })
 
-    await expect(sendMessage(7, 'Bonjour')).resolves.toEqual({ ok: false, failure: 'unavailable' })
+    await expect(sendMessage(1, 7, 'Bonjour')).resolves.toEqual({ ok: false, failure: 'unavailable' })
   })
 
   it.each([[null], [{}], [{ message: null }], [{ message: { ...message, id: '12' } }], [{ message: { ...message, dateTime: 'yesterday' } }]])(
@@ -26,7 +26,7 @@ describe('sendMessage', () => {
     async (data) => {
       post.mockResolvedValue({ ok: true, data })
 
-      await expect(sendMessage(7, 'Bonjour')).resolves.toEqual({ ok: false, failure: 'uncertain' })
+      await expect(sendMessage(1, 7, 'Bonjour')).resolves.toEqual({ ok: false, failure: 'uncertain' })
     },
   )
 })

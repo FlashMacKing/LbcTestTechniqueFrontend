@@ -3,9 +3,10 @@ import { createConversation } from '@/features/conversations/data/createConversa
 import { getConversations } from '@/features/conversations/data/getConversations'
 import { findConversationWith } from '@/features/conversations/domain/findConversationWith'
 import { getUsers } from '@/features/users/data/getUsers'
-import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
+import { readExpectedUser } from '@/features/users/data/loggedUser'
 import { ApiError } from '@/shared/api'
 import { acceptJsonPost, sendWriteError } from '@/shared/apiRoute'
+import { announceChange } from '@/shared/changeSignal'
 import { isPositiveInteger } from '@/shared/validation'
 
 export const config = { api: { bodyParser: { sizeLimit: '16kb' } } }
@@ -17,8 +18,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return
   }
 
+  const user = readExpectedUser(req.cookies, received.userId)
+
+  if (!user) {
+    res.status(401).json({ error: 'Another user is chosen' })
+    return
+  }
+
   const { recipientId } = received
-  const userId = getLoggedUserId()
+  const userId = user.id
 
   if (!isPositiveInteger(recipientId) || recipientId === userId) {
     res.status(400).json({ error: 'Invalid recipient' })
@@ -56,6 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         lastMessageTimestamp: Math.floor(Date.now() / 1000),
       })
 
+      announceChange([userId, recipientId])
       res.status(201).json({ conversationId })
     } catch (error) {
       // Supabase refuses a second conversation between two people: open the one just created by someone else

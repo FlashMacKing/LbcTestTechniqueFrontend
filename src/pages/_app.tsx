@@ -1,12 +1,13 @@
 import type { AppProps } from 'next/app'
 import localFont from 'next/font/local'
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { UnsentMessagesProvider } from '@/features/messages/components/UnsentMessages'
-import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
 import { LocaleProvider } from '@/shared/i18n/LocaleContext'
 import { toLocale } from '@/shared/i18n/locales'
+import type { AppPageProps } from '@/shared/pageProps'
 import { Header } from '@/shared/ui/Header'
 import { NavigationProgress } from '@/shared/ui/NavigationProgress'
+import { useLiveProps } from '@/shared/useLiveProps'
 import '@/styles/globals.css'
 
 // Served by the app itself: no request to another site
@@ -19,18 +20,23 @@ const atkinson = localFont({
   preload: false,
 })
 
-// Default way to get a logged user
-export const loggedUserId = getLoggedUserId()
-
-type AppPropsWithLayout = AppProps & {
+type AppPropsWithLayout = AppProps<AppPageProps> & {
   Component: AppProps['Component'] & {
-    getLayout?: (page: ReactElement, pageProps: AppProps['pageProps']) => ReactNode
+    getLayout?: (page: ReactElement, pageProps: AppPageProps) => ReactNode
     // The page shows its own bar instead of the header on a phone
     hasOwnMobileHeader?: boolean
   }
 }
 
-export default function App({ Component, pageProps, router }: AppPropsWithLayout) {
+export default function App({ Component, pageProps: loadedProps, router }: AppPropsWithLayout) {
+  const pageProps = useLiveProps(loadedProps)
+  const [userId, setUserId] = useState(pageProps.user?.id)
+
+  // Someone else was chosen in another tab. The pages without a user, such as the welcome page, change nothing
+  if (pageProps.user && pageProps.user.id !== userId) {
+    setUserId(pageProps.user.id)
+  }
+
   const page = <Component {...pageProps} />
   // An error page can have the address of a page that does not exist: change the language of the home page instead.
   // The server never receives what follows #
@@ -40,8 +46,13 @@ export default function App({ Component, pageProps, router }: AppPropsWithLayout
     <LocaleProvider value={toLocale(router.locale)}>
       <div className={`${nunitoSans.variable} ${atkinson.variable} flex h-dvh flex-col font-sans readable:font-readable`}>
         <NavigationProgress />
-        <Header isHiddenOnMobile={Component.hasOwnMobileHeader === true} path={path} />
-        <UnsentMessagesProvider>
+        <Header
+          isHiddenOnMobile={Component.hasOwnMobileHeader === true}
+          path={path}
+          userName={pageProps.user?.nickname}
+        />
+        {/* The key leaves nothing of one person on the screen of another */}
+        <UnsentMessagesProvider key={userId}>
           {Component.getLayout ? Component.getLayout(page, pageProps) : page}
         </UnsentMessagesProvider>
       </div>

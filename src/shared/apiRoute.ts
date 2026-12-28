@@ -3,7 +3,7 @@ import { reportApiError } from './api'
 import { preventCaching } from './pageResponse'
 
 // Another site can make the browser send a request with the user's session, but it cannot forge these headers
-const isSameOrigin = ({ headers }: NextApiRequest): boolean => {
+export const isSameOrigin = ({ headers }: NextApiRequest): boolean => {
   const fetchSite = headers['sec-fetch-site']
 
   if (fetchSite) {

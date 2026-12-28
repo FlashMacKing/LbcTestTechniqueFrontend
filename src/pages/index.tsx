@@ -4,11 +4,13 @@ import type { ReactElement } from 'react'
 import { ConversationsLayout } from '@/features/conversations/components/ConversationsLayout'
 import { getConversations } from '@/features/conversations/data/getConversations'
 import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
-import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
+import { readLoggedUser } from '@/features/users/data/loggedUser'
 import { reportApiError } from '@/shared/api'
 import { useLocale, useTranslations } from '@/shared/i18n/LocaleContext'
 import { getHomePath, toLocale } from '@/shared/i18n/locales'
-import { preventCaching, setUnavailable } from '@/shared/pageResponse'
+import { getLiveUpdatesPath } from '@/shared/liveUpdates'
+import type { AppPageProps } from '@/shared/pageProps'
+import { preventCaching, redirectToWelcome, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { ButtonLink } from '@/shared/ui/ButtonLink'
 import { Card } from '@/shared/ui/Card'
@@ -18,12 +20,16 @@ type HomePageProps =
   | { status: 'success'; conversations: ConversationSummary[]; hasHiddenConversations: boolean }
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ req, res, locale }) => {
+export const getServerSideProps: GetServerSideProps<HomePageProps & AppPageProps> = async ({ req, res, locale }) => {
   preventCaching(res)
-  const userId = getLoggedUserId()
+  const user = readLoggedUser(req.cookies)
+
+  if (!user) {
+    return redirectToWelcome(locale)
+  }
 
   try {
-    const { conversations, rejectedCount } = await getConversations(userId)
+    const { conversations, rejectedCount } = await getConversations(user.id)
 
     if (rejectedCount > 0) {
       console.warn('Malformed conversations hidden:', rejectedCount)
@@ -32,7 +38,9 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
     return {
       props: {
         status: 'success',
-        conversations: toConversationSummaries(conversations, userId, toLocale(locale)),
+        user,
+        liveUpdatesPath: getLiveUpdatesPath({ userId: user.id, locale: toLocale(locale) }),
+        conversations: toConversationSummaries(conversations, user.id, toLocale(locale)),
         hasHiddenConversations: rejectedCount > 0,
       },
     }
@@ -40,7 +48,7 @@ export const getServerSideProps: GetServerSideProps<HomePageProps> = async ({ re
     reportApiError('Conversations unavailable:', error)
     setUnavailable(req, res)
 
-    return { props: { status: 'error' } }
+    return { props: { status: 'error', user } }
   }
 }
 

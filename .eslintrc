@@ -81,7 +81,8 @@
               "./src/features/*/data/**",
               "./src/shared/api.*",
               "./src/shared/apiRoute.*",
-              "./src/shared/browserApi.*"
+              "./src/shared/browserApi.*",
+              "./src/shared/changeSignal.*"
             ],
             "message": "Components receive data and actions as props from the page."
           },

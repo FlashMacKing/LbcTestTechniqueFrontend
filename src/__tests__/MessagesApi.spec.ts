@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { watchChanges } from '@/shared/changeSignal'
 import handler, { config } from '../pages/api/conversations/[id]/messages'
 
 type Answer = () => Promise<unknown>
@@ -27,12 +28,12 @@ const mockApi = ({
 }: { read?: Answer; write?: Answer } = {}) =>
   fetchMock.mockImplementation((...call: [string, RequestInit]) => (isWrite(call) ? write() : read()))
 
-const post = async (body: unknown, id: string = '1', request = {}) => {
+const post = async (body: object, id: string = '1', request = {}) => {
   const res = { setHeader: jest.fn(), status: jest.fn(), json: jest.fn() }
   res.status.mockReturnValue(res)
   const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }
   await handler(
-    { method: 'POST', headers, query: { id }, body, ...request } as unknown as NextApiRequest,
+    { method: 'POST', headers, cookies: { user: '1:Thibaut' }, query: { id }, body: { userId: 1, ...body }, ...request } as unknown as NextApiRequest,
     res as unknown as NextApiResponse,
   )
 
@@ -125,6 +126,28 @@ describe('POST /api/conversations/[id]/messages', () => {
     expect(status).toBe(expected)
     expect(getWrites()).toHaveLength(1)
     expect(JSON.stringify(jest.mocked(console.error).mock.calls)).not.toContain('privé')
+  })
+
+  it.each([
+    ['nobody is chosen', {}, 1],
+    ['someone else was chosen in another tab', { user: '2:Jeremie' }, 1],
+    ['the page does not say for whom it was opened', { user: '1:Thibaut' }, undefined],
+  ])('answers 401 when %s, without calling the API', async (_case, cookies, userId) => {
+    const { status } = await post({ body: 'Bonjour', userId }, '1', { cookies })
+
+    expect(status).toBe(401)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('wakes the live updates of both people', async () => {
+    const watchers = [1, 2, 3].map(watchChanges)
+    const awake: number[] = []
+    watchers.forEach(({ wait }, index) => void wait(60_000).then(() => awake.push(index + 1)))
+
+    await post({ body: 'Bonjour' })
+
+    expect(awake).toEqual([1, 2])
+    watchers.forEach(({ stop }) => stop())
   })
 
   it('limits the size of a request', () => {

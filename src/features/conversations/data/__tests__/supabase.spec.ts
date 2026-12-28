@@ -31,6 +31,7 @@ const row = {
   date: '2021-07-07T09:04:27.654321+00:00',
   sender: { nickname: 'Thibaut' },
   recipient: { nickname: 'Jeremie' },
+  messages: [{ author_id: 2 }],
 }
 const conversation = {
   id: 1,
@@ -39,6 +40,7 @@ const conversation = {
   recipientId: 2,
   recipientNickname: 'Jeremie',
   lastMessageTimestamp: 1625648667,
+  lastMessageAuthorId: 2,
 }
 
 describe('conversations in Supabase', () => {
@@ -55,8 +57,20 @@ describe('conversations in Supabase', () => {
 
     expect(getRequest()).toMatchObject({
       pathname: '/rest/v1/conversations',
-      query: { or: '(sender_id.eq.4,recipient_id.eq.4)', order: 'last_message_at.desc,id.desc' },
+      query: {
+        or: '(sender_id.eq.4,recipient_id.eq.4)',
+        order: 'last_message_at.desc,id.desc',
+        'messages.order': 'created_at.desc,id.desc',
+        'messages.limit': '1',
+      },
     })
+  })
+
+  it('accepts a conversation without any message', async () => {
+    fetchMock.mockResolvedValue(Response.json([{ ...row, messages: [] }]))
+    const { lastMessageAuthorId: _author, ...withoutAuthor } = conversation
+
+    await expect(getConversations(1)).resolves.toEqual({ conversations: [withoutAuthor], rejectedCount: 0 })
   })
 
   it.each([
