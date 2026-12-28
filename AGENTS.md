@@ -11,7 +11,7 @@ A messaging interface for leboncoin users: list conversations, read one, send me
 - Next.js 15 with the **Pages Router**, React 19, TypeScript in strict mode
 - In French (default, at `/`) and in English (at `/en`), with the i18n routing of Next.js and no library
 - Tailwind CSS 4, configured in `src/styles/globals.css`; no UI library
-- Mock REST API with JSON Server; no database, no real backend
+- Data from the mock REST API (JSON Server) by default, or from Supabase (PostgreSQL) when its two settings exist, for the online version. Supabase is called with `fetch`, without its library
 - Jest and Testing Library, Playwright and axe in real browsers. ESLint; no Prettier
 - npm, Node 22 (`.nvmrc`)
 
@@ -41,6 +41,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 | `src/styles/` | `globals.css`: Tailwind import, design tokens, base styles |
 | `e2e/` | Browser tests (`*.e2e.ts`), with their own mock API in memory. Never imported by the app |
 | `src/server/` | Mock API data and configuration; never imported by the app |
+| `supabase/` | Tables (`schema.sql`) and sample data (CSV) of the online version |
 | `docs/`, `dist/`, `index.html` | API contract, screenshots of the README (`docs/screenshots/`) and generated Swagger UI. Do not edit `dist/` |
 
 ## Import rules
@@ -66,6 +67,7 @@ How and when to run the checks is described in the `testing-code-review` skill.
 
 ## Security
 
+- The Supabase key gives access to everything: read it only in `src/shared/api.ts`.
 - No secret, credential or user `token` in the browser, the logs or a commit.
 - Validate user input and API responses. Never render user content as HTML.
 

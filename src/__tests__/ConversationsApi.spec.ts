@@ -105,6 +105,24 @@ describe('POST /api/conversations', () => {
     },
   )
 
+  it('opens the conversation that someone else created at the same moment', async () => {
+    const createdMeanwhile = { ...conversations[0], id: 12, recipientId: 5, recipientNickname: 'Camille' }
+    const read = jest
+      .fn<Promise<unknown>, []>()
+      .mockImplementationOnce(json(conversations))
+      .mockImplementationOnce(json([...conversations, createdMeanwhile]))
+    mockApi({ conversations: read, write: json({}, 409) })
+
+    await expect(post({ recipientId: 5 })).resolves.toEqual({ status: 200, answer: { conversationId: 12 } })
+    expect(getWrites()).toHaveLength(1)
+  })
+
+  it('answers 503 when a refused conversation cannot be found', async () => {
+    mockApi({ write: json({}, 409) })
+
+    await expect(post({ recipientId: 5 })).resolves.toMatchObject({ status: 503 })
+  })
+
   it('answers 404 to an unknown user, without a write', async () => {
     await expect(post({ recipientId: 99 })).resolves.toMatchObject({ status: 404 })
     expect(getWrites()).toHaveLength(0)

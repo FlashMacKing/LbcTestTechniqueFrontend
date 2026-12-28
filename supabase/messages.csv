@@ -1,0 +1,5 @@
+id,conversation_id,author_id,body,created_at
+1,1,1,Bonjour c'est le premier message de la première conversation,2021-07-07T06:04:09.000Z
+2,1,1,Bonjour c'est le second message de la première conversation,2021-07-07T06:04:27.000Z
+3,1,2,Bonjour c'est le troisième message de la première conversation,2021-07-07T09:04:27.000Z
+4,2,3,Bonjour c'est le premier message de la seconde conversation,2021-05-06T07:04:27.000Z
