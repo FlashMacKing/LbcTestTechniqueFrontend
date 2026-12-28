@@ -112,6 +112,14 @@ There are three reasons:
 - The API does not check who reads or writes, so the app does it.
 - The page arrives complete, without waiting for JavaScript.
 
+### Two sources of data, one app
+
+On your computer, the app uses the API of the exercise, with nothing to configure. Online, that API does not exist, so the app can use **Supabase**, a PostgreSQL database.
+
+The app looks at its settings: if the address and the key of Supabase are there, it uses Supabase. On Vercel, where the API of the exercise does not run, it writes a clear error in the logs if nothing is set. Only five functions of the `data` layer know the difference. They return the same result in both cases, so the pages, the rules and the components did not change.
+
+The database also protects the data itself: one conversation at most between two people, messages only from its two members, and no direct access from the browser. See [schema.sql](supabase/schema.sql).
+
 ### Organised by feature
 
 Many projects have one folder for all the components, one for all the hooks, one for all the types. To change one thing, you open all of them. Here, everything about messages is in `messages`.
@@ -243,6 +251,7 @@ The exercise is small, but it asks for an app that millions of people could use,
 | Where to load the data? | On the server | The token stays private and the first display is complete |
 | A library for the data or the state? | None | React and Next.js are enough for three screens |
 | How to write the styles? | Tailwind CSS | The browser only receives the styles in use, and the colours are in one place |
+| Where does the online version keep its data? | In Supabase, without its library | It accepts normal web requests, so the time limit, the second try and the error messages are the same |
 | A translation library? | None | Next.js handles the addresses. TypeScript refuses a language where a text is missing |
 | Where to keep the comfort choices? | In a cookie | The server reads it, so the text never changes size while the page loads |
 | Follow the sketches exactly? | On a phone, yes. On a computer, the two screens are side by side | You can change conversation without going back |
@@ -280,7 +289,7 @@ Automated tools find many problems, but not all. **I have not tested the app wit
 
 | Level | What it checks |
 |---|---|
-| 439 unit and integration tests, more than 99 % of the lines | Business rules, API calls, routes and pages, with a simulated network |
+| 471 unit and integration tests, more than 99 % of the lines | Business rules, API calls, routes and pages, with a simulated network |
 | 74 browser tests | The real build, in Chromium at the size of a computer and in WebKit, the engine of Safari, at the size of a phone |
 | Accessibility tests with axe | Every screen, also with the largest text on a very small phone |
 
@@ -375,7 +384,16 @@ flowchart TD
 ## Settings
 
 - `API_URL`: the address of the API, `http://localhost:3005` by default. Copy `.env.example` to `.env.local` to change it.
+- `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: use Supabase instead of that API. Both are needed. The key stays on the server: never commit it, and never start its name with `NEXT_PUBLIC_`.
 - The logged-in user: change the id in `src/features/users/domain/getLoggedUserId.ts` to use the app as someone else.
+
+**To prepare Supabase**
+
+1. Run [schema.sql](supabase/schema.sql) in the SQL editor of a new project.
+2. Import the three CSV files of the [supabase](supabase) folder into their tables, in this order: `users`, `conversations`, `messages`.
+3. Add the two settings where the app runs, for example in the environment variables of Vercel, and deploy again.
+
+I corrected two values of the sample data. In the conversation with Patrick, the message was signed by Jeremie. In the conversation with Jeremie, the date was older than the last message.
 
 ## Changes to the mock API
 
@@ -391,7 +409,7 @@ I also added Camille to `src/server/db.json`. With an API that does not have the
 1. Tests with a screen reader, on real phones.
 2. Real authentication, and a limit on the number of requests.
 3. New messages in real time. Today, a message from the other person appears after a reload. **Server-Sent Events** would be enough to receive messages: the server pushes them, and sending already works with a normal request. A **WebSocket** is the better choice if we also want "is typing" or "online". Both need an API that can announce a new message, and the app would load what it missed after each reconnection.
-4. Pagination of conversations and messages, with a change to the API.
+4. Pagination of conversations and messages, with a change to the API. Until then, Supabase returns the 1000 most recent ones.
 5. Error monitoring, to know about a crash before the users report it.
 
 ---

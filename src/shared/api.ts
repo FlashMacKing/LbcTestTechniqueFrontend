@@ -4,13 +4,39 @@ const DEFAULT_API_URL = 'http://localhost:3005'
 const TIMEOUT_MS = 3000
 const RETRY_DELAY_MS = 200
 
-type ApiErrorKind = 'network' | 'unreachable' | 'timeout' | 'http' | 'invalid-response'
+type ApiErrorKind = 'missing-settings' | 'network' | 'unreachable' | 'timeout' | 'http' | 'invalid-response'
 
 export class ApiError extends Error {
   constructor(readonly kind: ApiErrorKind, readonly status?: number, readonly isUncertainWrite = false) {
     super(`API request failed: ${kind}`)
     this.name = 'ApiError'
   }
+}
+
+interface ApiTarget {
+  baseUrl: string
+  headers: Record<string, string>
+}
+
+// The online version reads and writes in Supabase. Without these settings, the app uses the API of the exercise
+export const usesSupabase = (): boolean => Boolean(process.env.SUPABASE_URL || process.env.SUPABASE_SECRET_KEY)
+
+const getApiTarget = (): ApiTarget => {
+  const { API_URL, SUPABASE_URL, SUPABASE_SECRET_KEY, VERCEL } = process.env
+
+  if (SUPABASE_URL && SUPABASE_SECRET_KEY) {
+    // Supabase also shows its address with /rest/v1 at the end: accept both
+    const projectUrl = SUPABASE_URL.replace(/\/$/, '').replace(/\/rest\/v1$/, '')
+
+    return { baseUrl: `${projectUrl}/rest/v1`, headers: { apikey: SUPABASE_SECRET_KEY } }
+  }
+
+  // Clearer in the logs than a mock API that does not answer
+  if (usesSupabase() || (VERCEL && !API_URL)) {
+    throw new ApiError('missing-settings')
+  }
+
+  return { baseUrl: (API_URL || DEFAULT_API_URL).replace(/\/$/, ''), headers: {} }
 }
 
 // Unreachable means that the request never left: a write is certainly not saved
@@ -22,12 +48,12 @@ const getNetworkFailureKind = (error: unknown): ApiErrorKind => {
 }
 
 const request = async (path: string, signal: AbortSignal, init?: RequestInit): Promise<unknown> => {
-  const baseUrl = (process.env.API_URL || DEFAULT_API_URL).replace(/\/$/, '')
+  const { baseUrl, headers } = getApiTarget()
   let response: Response
   let body: string
 
   try {
-    response = await fetch(`${baseUrl}${path}`, { ...init, signal })
+    response = await fetch(`${baseUrl}${path}`, { ...init, headers: { ...headers, ...init?.headers }, signal })
     body = await response.text()
   } catch (error) {
     throw new ApiError(signal.aborted ? 'timeout' : getNetworkFailureKind(error))
@@ -90,14 +116,17 @@ export const apiGetList = async <Row>(
 }
 
 const isCertainlyNotSaved = ({ kind, status = 0 }: ApiError): boolean =>
-  kind === 'unreachable' || (kind === 'http' && (status < 500 || status === 503))
+  kind === 'missing-settings' || kind === 'unreachable' || (kind === 'http' && (status < 500 || status === 503))
+
+// Without them, Supabase answers with nothing: here, one object with the new row
+const SUPABASE_WRITE_HEADERS = { Prefer: 'return=representation', Accept: 'application/vnd.pgrst.object+json' }
 
 // Never retried: the first attempt may have been saved, and a second one would create a duplicate
 export const apiCreate = async (path: string, body: object): Promise<number> => {
   try {
     const created = await request(path, AbortSignal.timeout(TIMEOUT_MS), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(usesSupabase() && SUPABASE_WRITE_HEADERS) },
       body: JSON.stringify(body),
     })
 

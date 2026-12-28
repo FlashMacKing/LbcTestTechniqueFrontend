@@ -1,4 +1,4 @@
-import { apiGetList } from '@/shared/api'
+import { apiGetList, usesSupabase } from '@/shared/api'
 import { isFilledString, isPositiveInteger } from '@/shared/validation'
 import type { UserSummary } from '../domain/user'
 
@@ -19,7 +19,7 @@ const parseUser = (row: unknown): UserSummary | null => {
 }
 
 export const getUsers = async (): Promise<UsersResult> => {
-  const { rows, rejectedCount } = await apiGetList('/users', parseUser)
+  const { rows, rejectedCount } = await apiGetList(usesSupabase() ? '/users?select=id,nickname&order=id' : '/users', parseUser)
 
   return { users: rows, rejectedCount }
 }

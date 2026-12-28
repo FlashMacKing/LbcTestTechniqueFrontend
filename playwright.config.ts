@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 import { APP_PORT, APP_URL, APP_WITHOUT_API_PORT, MOCK_API_PORT, MOCK_API_URL, UNUSED_URL } from './e2e/servers'
 
+// Empty, so that the settings of .env.local are ignored: the tests must never write in the real Supabase
+const withoutSupabase = { SUPABASE_URL: '', SUPABASE_SECRET_KEY: '' }
+
 // Needs a production build: run `npm run build` first
 export default defineConfig({
   testDir: './e2e',
@@ -31,13 +34,13 @@ export default defineConfig({
     },
     {
       command: `npx --no-install next start -p ${APP_PORT}`,
-      env: { API_URL: MOCK_API_URL },
+      env: { API_URL: MOCK_API_URL, ...withoutSupabase },
       port: APP_PORT,
     },
     {
       // This app behaves as if the API had crashed
       command: `npx --no-install next start -p ${APP_WITHOUT_API_PORT}`,
-      env: { API_URL: UNUSED_URL },
+      env: { API_URL: UNUSED_URL, ...withoutSupabase },
       port: APP_WITHOUT_API_PORT,
     },
   ],

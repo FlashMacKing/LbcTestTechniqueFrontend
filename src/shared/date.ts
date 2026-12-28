@@ -30,6 +30,10 @@ export const toIsoDate = (timestamp: number): string => toDate(timestamp).toISOS
 
 export const toTimestamp = (isoDate: string): number => Date.parse(isoDate) / 1000
 
+// Supabase sends its dates as text, more precise than a second
+export const parseIsoDate = (value: unknown): number | null =>
+  typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? Math.floor(toTimestamp(value)) : null
+
 export const getNow = (): number => Math.floor(Date.now() / 1000)
 
 export const formatTime = (timestamp: number, locale: Locale): string =>

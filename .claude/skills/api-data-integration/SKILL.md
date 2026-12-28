@@ -36,6 +36,17 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 - Successful writes modify the tracked file `src/server/db.json`. Never include such changes in a commit by accident.
 - If a feature cannot work because of one of these limits, say so in the plan and let the user choose. Do not quietly patch `src/server`.
 
+### Supabase, for the online version
+
+`usesSupabase()` in `src/shared/api.ts` is true when `SUPABASE_URL` or `SUPABASE_SECRET_KEY` is set. Only the `data` functions call it: both sources must return the same result.
+
+- The tables are in `supabase/schema.sql`. Columns are in `snake_case`; the requests rename them with `alias:column`. Dates are text, read with `parseIsoDate`.
+- The names of the people come from `users`, through the foreign keys. Their constraint names are part of the request.
+- A list is limited to 1000 rows by default: ask for the most recent first.
+- A refused duplicate conversation answers `409`. A message from someone outside the conversation answers `400`.
+- One missing setting gives the error `missing-settings`, without a request.
+- Tests never call the real Supabase: they replace `fetch`, and `playwright.config.ts` empties the two settings.
+
 ## 3. Data access layer
 
 - Components never call `fetch` or import `data`. The page passes them data and actions as props.
@@ -46,7 +57,7 @@ Verified by calling every route. The swagger file and the mock differ, and the c
 - Use native `fetch`. A data library needs a justification in the plan.
 - Get the current user from `getLoggedUserId()`; never write the id by hand.
 - Do not import `db.json` in the application: it would put all data, tokens included, in the bundle and bypass the API. Importing JSON is fine for static, public configuration.
-- Never add a real backend or database unless the user explicitly asks.
+- Supabase was added at the user's request. Never add another backend or database unless the user explicitly asks.
 
 ## 4. Types, validation and mapping
 

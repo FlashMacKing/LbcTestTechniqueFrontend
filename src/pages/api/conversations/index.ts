@@ -47,15 +47,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       throw new ApiError('invalid-response')
     }
 
-    const conversationId = await createConversation({
-      recipientId,
-      recipientNickname: recipient.nickname,
-      senderId: userId,
-      senderNickname: sender.nickname,
-      lastMessageTimestamp: Math.floor(Date.now() / 1000),
-    })
+    try {
+      const conversationId = await createConversation({
+        recipientId,
+        recipientNickname: recipient.nickname,
+        senderId: userId,
+        senderNickname: sender.nickname,
+        lastMessageTimestamp: Math.floor(Date.now() / 1000),
+      })
 
-    res.status(201).json({ conversationId })
+      res.status(201).json({ conversationId })
+    } catch (error) {
+      // Supabase refuses a second conversation between two people: open the one just created by someone else
+      const isDuplicate = error instanceof ApiError && error.status === 409
+      const latest = isDuplicate ? findConversationWith((await getConversations(userId)).conversations, userId, recipientId) : undefined
+
+      if (!latest) {
+        throw error
+      }
+
+      res.status(200).json({ conversationId: latest.id })
+    }
   } catch (error) {
     sendWriteError(res, 'Conversation not opened:', error)
   }

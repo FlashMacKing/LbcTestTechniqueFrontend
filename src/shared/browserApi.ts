@@ -1,7 +1,7 @@
 import type { WriteFailure } from './writeFailure'
 
-// Longer than the server needs at most: 3 s to read and 3 s to write
-const TIMEOUT_MS = 10_000
+// Longer than the server needs at most: 3 s to read, 3 s to write, and 3 s to read again after a refused duplicate
+const TIMEOUT_MS = 13_000
 
 type PostResult = { ok: true; data: unknown } | { ok: false; failure: WriteFailure }
 
