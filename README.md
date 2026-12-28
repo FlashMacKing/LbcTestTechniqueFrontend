@@ -12,7 +12,7 @@ My answer to the leboncoin frontend test: read your conversations and send messa
 
 *These screenshots show example messages.*
 
-**Contents:** [Run it](#run-it) · [What was asked](#what-was-asked) · [What I added](#what-i-added) · [How it works](#how-it-works) · [My choices](#my-choices) · [Safety](#safety) · [Speed](#speed) · [Accessibility](#accessibility) · [Tests](#tests-and-delivery) · [How I worked](#how-i-worked) · [Limitations](#limitations) · [Original exercise](#original-exercise)
+**Contents:** [Run it](#run-it) · [What was asked](#what-was-asked) · [What I added](#what-i-added) · [Architecture](#architecture) · [My choices](#my-choices) · [Safety](#safety) · [Speed](#speed) · [Accessibility](#accessibility) · [Tests](#tests-and-delivery) · [How I worked](#how-i-worked) · [With more time](#with-more-time) · [Original exercise](#original-exercise)
 
 ## Run it
 
@@ -81,7 +81,9 @@ Nobody asked for these. I added them because they help someone who buys or sells
 | **A lost message comes back** | If sending fails after you left the conversation, a notice brings you back to your text |
 | **Look of leboncoin** | Colours, shapes and font of Spark, its open-source design system |
 
-## How it works
+## Architecture
+
+The architecture answers two questions: **who may talk to whom**, and **where does each piece of code go**.
 
 ### The big picture
 
@@ -109,6 +111,66 @@ There are three reasons:
 - The API returns a private `token` for each user. It must never reach the browser.
 - The API does not check who reads or writes, so the app does it.
 - The page arrives complete, without waiting for JavaScript.
+
+### Organised by feature
+
+Many projects have one folder for all the components, one for all the hooks, one for all the types. To change one thing, you open all of them. Here, everything about messages is in `messages`.
+
+```text
+src/
+├── pages/                 the routes: load the data, combine the features
+│   └── api/               the routes that write: check, then save
+├── features/
+│   ├── conversations/
+│   │   ├── domain/        business rules
+│   │   ├── data/          API calls
+│   │   └── components/    what people see
+│   ├── messages/          same three folders
+│   └── users/             same three folders
+└── shared/                used by several features: API client, dates, texts, buttons
+```
+
+### Three layers in each feature
+
+This is the main idea of clean architecture: **the business rules are in the centre and depend on nothing that can change around them**, neither React, nor Next.js, nor the API.
+
+```mermaid
+flowchart LR
+  accTitle: Three layers in each feature
+  accDescr: Pages use the components, the data and the domain of the features. Components and data both use the domain. The domain uses neither of them.
+  pages["pages<br/>combine the features"]
+  subgraph feature["In each feature"]
+    components["components<br/>what people see"]
+    data["data<br/>API calls"]
+    domain["domain<br/>business rules"]
+    components --> domain
+    data --> domain
+  end
+  pages --> components
+  pages --> data
+  pages --> domain
+  classDef centre fill:#fdebc8,stroke:#9a6200,color:#152233
+  class domain centre
+```
+
+An arrow means "uses". All three layers can also use `shared`, but the domain only takes the dates and the list of languages from it.
+
+| Layer | Its job | It never | Example |
+|---|---|---|---|
+| **domain** | Decide: who is the other person, which message comes first, is this text valid | Uses React, Next.js or the network | [conversationSummary.ts](src/features/conversations/domain/conversationSummary.ts) |
+| **data** | Call the API, and check what comes back | Displays anything | [getMessages.ts](src/features/messages/data/getMessages.ts) |
+| **components** | Display, and react to the user | Calls the API | [MessageList.tsx](src/features/messages/components/MessageList.tsx) |
+| **pages** | Load the data and connect the features | Calls the API without going through `data` | [[id].tsx](src/pages/conversations/%5Bid%5D.tsx) |
+
+A feature never imports another one. When a screen needs two of them, the page connects them. For example, sending a message also changes the date in the list: the page receives the message from `messages`, and tells `conversations`.
+
+### Opening a conversation, step by step
+
+1. **The page** [`[id].tsx`](src/pages/conversations/%5Bid%5D.tsx) receives the address on the server, and refuses an id that is not valid.
+2. **data** asks the API for the conversations and the messages at the same time, and removes the rows that are wrong.
+3. **The page** looks for the conversation in the user's own list. If it is not there, the answer is "not found".
+4. **domain** puts the messages in order, says which ones are yours, and writes the dates in your language. Only these fields go to the browser.
+5. **components** display the result. They receive everything from the page, so they are easy to test.
 
 ### Sending a message
 
@@ -160,30 +222,16 @@ A write is never repeated automatically, because the first one may have been sav
 
 If only the messages fail to load, the list of conversations stays usable.
 
-### The code
+### What this architecture brings
 
-The code is organised by feature: `conversations`, `messages` and `users`. In each one, the business rules, the API calls and the components are separate.
+| If this changes | You only touch |
+|---|---|
+| The API renames a field | `data`: the rules and the screens do not move |
+| The design changes | `components` and the styles, as long as the rules stay the same |
+| Real time arrives | One function in `data`, and the page that listens to it |
+| A new feature, such as offers | A new folder, without opening the others |
 
-```mermaid
-flowchart LR
-  accTitle: The code
-  accDescr: Pages combine the features. In a feature, components and data use the domain. Pages and features can use the shared code.
-  pages["pages<br/>load the data<br/>combine the features"]
-  subgraph feature["In each feature"]
-    components["components<br/>what people see"]
-    data["data<br/>API calls"]
-    domain["domain<br/>business rules"]
-    components --> domain
-    data --> domain
-  end
-  shared["shared<br/>API client, dates<br/>translations, basic components"]
-  pages --> components
-  pages --> data
-  domain ~~~ shared
-  feature --> shared
-```
-
-A component never calls the API, and a feature never imports another one. ESLint refuses the imports that break these rules, so they last longer than my good intentions.
+These rules are not only written here: **ESLint refuses an import that breaks them**, on my computer and on GitHub. The price is more files than a small app needs. I accept it, because the exercise asks for an app that can grow.
 
 ## My choices
 
@@ -268,9 +316,61 @@ The browser tests start their own servers and keep their data in memory, so they
 
 ## How I worked
 
-I used an AI assistant, Claude Code, and its instructions are in this repository (`CLAUDE.md`, `AGENTS.md` and `.claude/`). I set the direction, chose between the options, approved the design and merged each change myself.
+I used an AI assistant, Claude Code, as a small team with a method, and its instructions are in this repository. I set the direction, chose between the options, approved the design and merged each change myself.
 
-Each change had its own branch and pull request. For the main features, a separate review looked for defects before the push. One of them found that the comfort menu could block the page when a phone was turned. It is fixed, and a test now covers it.
+```mermaid
+flowchart TD
+  accTitle: How a change is made, with the agents and the skills
+  accDescr: I ask for a change. The main session creates a branch and gives the work to three agents, one after the other: planner, developer and QA reviewer. If the review fails, the developer corrects, two times at most. The agents open the skills they need. Then the main session commits and pushes, GitHub runs its checks, and I decide to merge.
+  subgraph start["1. The request"]
+    direction LR
+    me(["Me<br/>ask for a change"]) --> main["Main session<br/>creates a branch"]
+  end
+  subgraph team["2. Three agents, one after the other"]
+    direction LR
+    planner["planner<br/>writes the plan<br/>cannot change files"] --> developer["developer<br/>writes code and tests<br/>does not commit"]
+    developer --> qa["qa-reviewer<br/>checks everything<br/>says PASS or FAIL"]
+    qa -.->|"FAIL: 2 rounds at most"| developer
+  end
+  subgraph guides["Four skills, opened when needed"]
+    direction LR
+    next["nextjs-<br/>best-practices"] ~~~ design["frontend-<br/>design"] ~~~ apis["api-data-<br/>integration"] ~~~ testing["testing-<br/>code-review"]
+  end
+  subgraph delivery["3. The delivery"]
+    direction LR
+    push["Main session<br/>commits and pushes"] --> checks["GitHub<br/>runs its checks"] --> merge(["Me<br/>read and merge"])
+  end
+  start --> team
+  start ~~~ guides
+  guides -.-> team
+  team -->|"PASS"| delivery
+  classDef person fill:#fdebc8,stroke:#9a6200,color:#152233
+  classDef agent fill:#d8e8fb,stroke:#1f5fa8,color:#152233
+  classDef skill fill:#d6f0de,stroke:#1f7a43,color:#152233
+  class me,merge person
+  class planner,developer,qa agent
+  class next,design,apis,testing skill
+```
+
+**An agent is a role.** It does not see my conversation with the main session: it receives the request, the plan and the rules, and has only the tools of its job. The reviewer did not write the code, so it does not trust it: it reads the changes and runs the checks itself.
+
+**A skill is a guide.** It holds the rules of this project on one subject. An agent opens it only when the task needs it.
+
+| Skill | What it teaches | planner | developer | qa-reviewer |
+|---|---|---|---|---|
+| [nextjs-best-practices](.claude/skills/nextjs-best-practices/SKILL.md) | Pages, server or browser, organisation of the code | If needed | If needed | If needed |
+| [frontend-design](.claude/skills/frontend-design/SKILL.md) | Colours, layout, accessibility | If needed | If needed | If needed |
+| [api-data-integration](.claude/skills/api-data-integration/SKILL.md) | How the API really behaves, errors | If needed | If needed | If needed |
+| [testing-code-review](.claude/skills/testing-code-review/SKILL.md) | Tests, checks, how serious a problem is | No | For the tests | Always |
+
+| File | Its role |
+|---|---|
+| [AGENTS.md](AGENTS.md) | The rules that everyone follows: structure, style, security |
+| [CLAUDE.md](CLAUDE.md) | The order of the steps, and what is forbidden without my approval, such as merging |
+| [.claude/agents](.claude/agents) | The three roles |
+| [.claude/skills](.claude/skills) | The four guides |
+
+**I adapted the method on the way.** The three agents built the structure and the main features. This was slow, so for the redesign, the English version and the GitHub checks the main session wrote the code, and I kept one agent: the reviewer, for an independent look. For example, it found that the comfort menu could block the page when a phone was turned. It is fixed, and a test now covers it.
 
 ## Settings
 
@@ -286,23 +386,11 @@ I made two small corrections in `src/server/middleware/conversations.js`:
 
 I also added Camille to `src/server/db.json`. With an API that does not have these corrections, the app still works, but new conversations can stay invisible and dates in the list can be old.
 
-## Limitations
-
-- There is no real login. The user is written in the code, as in the original project.
-- New messages from the other person do not arrive by themselves: you have to reload the page.
-- If the same conversation is created twice at exactly the same moment, two can exist. Only the API can prevent this.
-- The API has no pagination, so a very long list is loaded in one go.
-- There is no limit on how many messages someone can send in a minute.
-- Without JavaScript, you can read but not write.
-- The messages themselves are not translated.
-- The language is only chosen automatically on the home page. A direct link to a conversation opens in the language of its address.
-- If the API fails at the very moment you change the language, the message you were writing is lost.
-
 ## With more time
 
 1. Tests with a screen reader, on real phones.
 2. Real authentication, and a limit on the number of requests.
-3. New messages in real time.
+3. New messages in real time. Today, a message from the other person appears after a reload. **Server-Sent Events** would be enough to receive messages: the server pushes them, and sending already works with a normal request. A **WebSocket** is the better choice if we also want "is typing" or "online". Both need an API that can announce a new message, and the app would load what it missed after each reconnection.
 4. Pagination of conversations and messages, with a change to the API.
 5. Error monitoring, to know about a crash before the users report it.
 
