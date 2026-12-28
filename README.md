@@ -28,7 +28,7 @@ Everyone who opens the link shares the same messages: do not write anything priv
 
 *These screenshots show example messages.*
 
-**Contents:** [Test it online](#test-it-online) · [Run it](#run-it) · [What was asked](#what-was-asked) · [What I added](#what-i-added) · [Architecture](#architecture) · [My choices](#my-choices) · [Safety](#safety) · [Speed](#speed) · [Accessibility](#accessibility) · [Tests](#tests-and-delivery) · [How I worked](#how-i-worked) · [With more time](#with-more-time) · [Original exercise](#original-exercise)
+**Contents:** [Test it online](#test-it-online) · [Run it](#run-it) · [What was asked](#what-was-asked) · [What I added](#what-i-added) · [Starter bugs I fixed](#starter-bugs-i-fixed) · [Architecture](#architecture) · [My choices](#my-choices) · [Safety](#safety) · [Speed](#speed) · [Accessibility](#accessibility) · [Tests](#tests-and-delivery) · [How I worked](#how-i-worked) · [With more time](#with-more-time) · [Original exercise](#original-exercise)
 
 ## Run it
 
@@ -99,6 +99,28 @@ Nobody asked for these. I added them because they help someone who buys or sells
 | **French and English** | The choice is remembered, and changing it keeps the message being written |
 | **A lost message comes back** | If sending fails after you left the conversation, a notice brings you back to your text |
 | **Look of leboncoin** | Colours, shapes and font of Spark, its open-source design system |
+
+## Starter bugs I fixed
+
+Before the first feature, I looked for the problems already in the starter project. I fixed these ones, either before the features or with them.
+
+| Bug in the starter project | What I did |
+|---|---|
+| **Security** | |
+| Next.js 15.2.2 let an attacker run code on a Windows server ([critical](https://github.com/advisories/GHSA-p293-qw3h-jr36)) | Upgraded to 15.5.31 |
+| Next.js images could fill the disk or the memory of the server | Fixed by the same upgrade |
+| `sharp` 0.33.5 had flaws when it reads images | Upgraded to 0.35.6 |
+| The API gives the private `token` of each user | The app removes it on the server: it never reaches the browser |
+| **API and data** | |
+| A new conversation stayed invisible until the API restarted | Corrected in the mock API |
+| The date of a conversation could be older than its last message, so the list was in the wrong order | Corrected in the mock API |
+| A message sent as documented was saved without its conversation, so it never appeared | The app also sends the conversation, the author and the date |
+| Asking for one conversation always gave an empty list | The app finds it in the list of the user |
+| The API accepts empty messages | The app refuses them, in the browser and on the server |
+| **Project** | |
+| The type check failed with 6 errors | Added the missing types of Jest |
+| GitHub only ran the tests, so other mistakes could be merged | It also checks the lint, the types, the build, the security and the app in real browsers |
+| The home page named two files that do not exist | Replaced by the list of conversations |
 
 ## Architecture
 
