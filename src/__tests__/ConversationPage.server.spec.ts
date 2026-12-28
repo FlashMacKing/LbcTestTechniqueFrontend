@@ -76,9 +76,16 @@ const mockApi = (answers: Partial<Record<Endpoint, Answer>>) => {
   )
 }
 
-const loadPage = async (id: string | string[] | undefined, headers = {}) => {
+const user = { id: 1, nickname: 'Thibaut' }
+const listUpdates = '/api/live-updates?userId=1&locale=fr'
+
+const loadPage = async (id: string | string[] | undefined, headers = {}, cookies: object = { user: '1:Thibaut' }) => {
   const res = { statusCode: 200, setHeader: jest.fn() }
-  const result = await getServerSideProps({ params: { id }, req: { headers }, res } as unknown as GetServerSidePropsContext)
+  const result = await getServerSideProps({
+    params: { id },
+    req: { headers, cookies },
+    res,
+  } as unknown as GetServerSidePropsContext)
 
   return { res, result }
 }
@@ -102,7 +109,14 @@ describe('getServerSideProps', () => {
     const { res, result } = await loadPage('1')
 
     expect(result).toEqual({
-      props: { status: 'success', ...context, messages: [first, second, third], hasHiddenMessages: false },
+      props: {
+        status: 'success',
+        user,
+        liveUpdatesPath: `${listUpdates}&conversationId=1`,
+        ...context,
+        messages: [first, second, third],
+        hasHiddenMessages: false,
+      },
     })
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
@@ -117,6 +131,8 @@ describe('getServerSideProps', () => {
     expect(result).toEqual({
       props: {
         status: 'success',
+        user,
+        liveUpdatesPath: `${listUpdates}&conversationId=3`,
         ...context,
         conversationId: 3,
         participantName: 'Elodie',
@@ -124,6 +140,13 @@ describe('getServerSideProps', () => {
         hasHiddenMessages: false,
       },
     })
+  })
+
+  it('sends a visitor who has not said who they are to the welcome page, without calling the API', async () => {
+    const { result } = await loadPage('1', {}, {})
+
+    expect(result).toEqual({ redirect: { destination: '/welcome', permanent: false } })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('reports hidden messages without logging their content', async () => {
@@ -179,8 +202,8 @@ describe('getServerSideProps', () => {
   })
 
   it.each<[Endpoint, object]>([
-    ['conversations', { status: 'error' }],
-    ['messages', { status: 'messages-error', ...context }],
+    ['conversations', { status: 'error', user }],
+    ['messages', { status: 'messages-error', user, liveUpdatesPath: listUpdates, ...context }],
   ])('does not force a reload when the %s fail during a client-side navigation', async (endpoint, props) => {
     mockApi({ [endpoint]: httpError })
 
@@ -191,8 +214,8 @@ describe('getServerSideProps', () => {
   })
 
   describe.each<[Endpoint, object]>([
-    ['conversations', { status: 'error' }],
-    ['messages', { status: 'messages-error', ...context }],
+    ['conversations', { status: 'error', user }],
+    ['messages', { status: 'messages-error', user, liveUpdatesPath: listUpdates, ...context }],
   ])('when the %s request fails', (endpoint, props) => {
     it.each<[string, Answer, { kind: string; status?: number }]>([
       ['a network failure', () => Promise.reject(new TypeError('fetch failed')), { kind: 'network' }],

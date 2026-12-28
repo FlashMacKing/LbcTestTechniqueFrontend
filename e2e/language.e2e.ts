@@ -36,6 +36,8 @@ test('keeps the new language when going back', async ({ page, isMobile }) => {
   test.skip(isMobile, 'On a phone, an open conversation has no header')
   await page.goto('/', { waitUntil: 'networkidle' })
   await page.getByRole('link', { name: /^Patrick/ }).click()
+  // Before that, the language link still leads to the list
+  await expect(page.getByRole('heading', { level: 1, name: 'Patrick' })).toBeVisible()
   await page.getByRole('link', { name: 'English' }).click()
   await expect(page).toHaveURL(/\/en\/conversations\/2$/)
   await page.goBack()

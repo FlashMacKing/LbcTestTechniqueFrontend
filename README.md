@@ -2,7 +2,23 @@
 
 [![Quality checks](https://github.com/FlashMacKing/LbcTestTechniqueFrontend/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/FlashMacKing/LbcTestTechniqueFrontend/actions/workflows/test.yml)
 
-My answer to the leboncoin frontend test: read your conversations and send messages, on a computer or a phone, even when the servers crash.
+My answer to the leboncoin frontend test: read your conversations and send messages in real time, on a computer or a phone, even when the servers crash.
+
+## Test it online
+
+**https://lbctesttechniquefrontend.vercel.app**: nothing to install, and no password.
+
+1. Open the link and choose a person, for example **Thibaut**.
+2. Open the same link in a **private window**, or on your phone, and choose **Jeremie**. A normal window would not work: it shares the choice of the first one.
+3. Put the two windows side by side, and open the conversation between Thibaut and Jeremie in both.
+4. Write in one window. The message appears in the other one, without reloading the page.
+5. In one window, go back to the list with the logo, and write from the other one. The conversation moves to the top, with "Nouveau message" ("New message" in English).
+
+To change person, press the name at the top right (the round initial on a phone). The app follows the language of your browser, French or English.
+
+Everyone who opens the link shares the same messages: do not write anything private.
+
+![The welcome page asks "Bonjour ! Qui êtes-vous ?". The five people are the possible answers](./docs/screenshots/welcome.webp)
 
 ![The app on a computer: the list of conversations on the left, the open conversation with Jeremie on the right, with quick replies above the message field](./docs/screenshots/computer.webp)
 
@@ -12,7 +28,7 @@ My answer to the leboncoin frontend test: read your conversations and send messa
 
 *These screenshots show example messages.*
 
-**Contents:** [Run it](#run-it) · [What was asked](#what-was-asked) · [What I added](#what-i-added) · [Architecture](#architecture) · [My choices](#my-choices) · [Safety](#safety) · [Speed](#speed) · [Accessibility](#accessibility) · [Tests](#tests-and-delivery) · [How I worked](#how-i-worked) · [With more time](#with-more-time) · [Original exercise](#original-exercise)
+**Contents:** [Test it online](#test-it-online) · [Run it](#run-it) · [What was asked](#what-was-asked) · [What I added](#what-i-added) · [Architecture](#architecture) · [My choices](#my-choices) · [Safety](#safety) · [Speed](#speed) · [Accessibility](#accessibility) · [Tests](#tests-and-delivery) · [How I worked](#how-i-worked) · [With more time](#with-more-time) · [Original exercise](#original-exercise)
 
 ## Run it
 
@@ -24,15 +40,16 @@ npm run start-server   # mock API, port 3005
 npm run dev            # app, port 3000, in a second terminal
 ```
 
-Open http://localhost:3000. The app follows the language of your browser, French or English.
+Open http://localhost:3000, and choose who you are.
 
 **A tour in three minutes**
 
-1. Open a conversation, then send a message.
+1. Choose **Thibaut**, open a conversation, then send a message.
 2. Stop the mock API and send another one. The app says that it was not sent, and keeps your text.
 3. Start the mock API again and press the button once more. The message is sent, once.
 4. Press **+** and choose **Camille**, the only person you have no conversation with.
-5. Try the **Aa** button, the other language, and the keyboard alone.
+5. Open a private window as someone else, and [talk to yourself](#test-it-online).
+6. Try the **Aa** button, the other language, and the keyboard alone.
 
 The mock API saves what you send in `src/server/db.json`. To start again with the original data, run `git restore src/server/db.json`.
 
@@ -73,6 +90,8 @@ Nobody asked for these. I added them because they help someone who buys or sells
 
 | Addition | Why |
 |---|---|
+| **Real time** | A message appears by itself, as in any messaging app. See [Receiving a message in real time](#receiving-a-message-in-real-time) |
+| **Welcome page** | You choose who you are. It makes the app easy to test with two people. It looks like a conversation: the app asks, and you answer |
 | **Comfort menu** ("Aa"): text size, easier font, more space | People with low vision or dyslexia can adapt the app without looking for the settings of their device |
 | **Listen**: reads a conversation aloud | For those who read with difficulty. It only uses a French voice installed on the device, so that private messages are not sent to a voice service |
 | **Quick replies** | "Still available" in one press. They fill the field and never send by themselves |
@@ -92,17 +111,20 @@ The browser never talks to the leboncoin API. The Next.js server stands between 
 ```mermaid
 flowchart LR
   accTitle: The big picture
-  accDescr: The browser asks the Next.js server for pages and sends it messages. Only the Next.js server calls the leboncoin API.
+  accDescr: The browser asks the Next.js server for pages, sends it messages and receives the new ones. Only the Next.js server calls the leboncoin API.
   user(["User"]) --> ui["Browser<br/>pages and components"]
   subgraph server["Next.js server"]
     pages["Pages<br/>load the data"]
     routes["API routes<br/>check each write"]
+    live["Live updates<br/>send what is new"]
     client["API client<br/>time limit, checks"]
     pages --> client
     routes --> client
+    live --> client
   end
   ui -->|"open a page"| pages
   ui -->|"send a message"| routes
+  live -->|"new messages"| ui
   client --> api[("leboncoin API<br/>JSON Server")]
 ```
 
@@ -127,7 +149,7 @@ Many projects have one folder for all the components, one for all the hooks, one
 ```text
 src/
 ├── pages/                 the routes: load the data, combine the features
-│   └── api/               the routes that write: check, then save
+│   └── api/               the routes that write (check, then save), and the live updates
 ├── features/
 │   ├── conversations/
 │   │   ├── domain/        business rules
@@ -192,8 +214,8 @@ sequenceDiagram
   participant A as leboncoin API
   U->>B: Press "Send"
   B->>B: Block a second press
-  B->>R: Text only
-  R->>R: Check origin, format and length
+  B->>R: The text, and whose page it is
+  R->>R: Check origin, person, format and length
   R->>A: Read my conversations
   A-->>R: List
   R->>R: Is this conversation mine?
@@ -202,6 +224,60 @@ sequenceDiagram
   R-->>B: Message, without private data
   B-->>U: "Sent", and the list is up to date
 ```
+
+### Receiving a message in real time
+
+With a normal request, the browser asks and the server answers once. To receive a message that way, the page has to be loaded again.
+
+I use **Server-Sent Events (SSE)**. The browser opens one request, and the server does not finish its answer: it keeps the connection open, and writes in it each time something changes.
+
+```mermaid
+sequenceDiagram
+  accTitle: Receiving a message in real time
+  accDescr: The browser of Jeremie keeps a connection open with the server. When Thibaut sends a message, the server saves it, reads the conversation again and sends it to Jeremie through this connection.
+  participant T as Thibaut
+  participant S as Next.js server
+  participant A as Data
+  participant J as Jeremie
+  J->>S: Open the live updates
+  S-->>J: The list and the open conversation
+  Note over S,J: The connection stays open
+  T->>S: Send "Still available?"
+  S->>A: Save
+  S->>A: Read again
+  S-->>J: The new list and conversation
+  Note over J: The message appears
+```
+
+**How the server knows that something is new.** The API of the exercise cannot announce a new message, so there are two ways:
+
+- When a message is sent through the app, the server wakes the two people of the conversation at once. On my computer, the other person sees it in less than 0.2 second.
+- The server also compares the data every 2 seconds. It covers what the first way misses: online, Vercel can run several servers, and the one that receives the message may not be the one that holds the connection.
+
+**What happens when the connection stops.** The browser opens it again by itself. This is normal: Vercel limits the duration of an answer, so the server ends each one after 50 seconds. Each update holds the complete list and the complete open conversation, not only the last message. So there is nothing to catch up, and no message can be missed or shown twice.
+
+**Why not a WebSocket?**
+
+| | Server-Sent Events | WebSocket |
+|---|---|---|
+| Direction | From the server to the browser | Both |
+| Connects again after a cut | The browser does it | To write and to test |
+| What it needs | A normal Next.js route, without a library | Usually a library, and a server made for it |
+| Useful for | Receiving messages | "Is typing", "online", games |
+
+Here, sending already works with a normal request, which gives a clear answer: sent, not sent, or perhaps sent. Only receiving was missing, and SSE does exactly that.
+
+**What the page does with an update**
+
+- What you are writing stays in the field.
+- If you are reading older messages, you stay there, and a button offers to go to the new one.
+- A screen reader reads the new message aloud.
+- In the list, the conversation goes to the top with "Nouveau message", until you open it. Your own messages are never marked.
+- A hidden tab closes its connection, so that it costs nothing, and catches up when you come back.
+
+**Its limit.** Each open page makes the server read the data every 2 seconds. This is fine for a test, not for millions of people. The next step is a service that announces the changes, such as Redis or the notifications of PostgreSQL. Only the server side would change: the browser would receive the same updates.
+
+The code: [live-updates.ts](src/pages/api/live-updates.ts) on the server, [useLiveProps.ts](src/shared/useLiveProps.ts) in the browser, and [a test with two browsers](e2e/realTime.e2e.ts).
 
 ### When the API fails
 
@@ -236,7 +312,7 @@ If only the messages fail to load, the list of conversations stays usable.
 |---|---|
 | The API renames a field | `data`: the rules and the screens do not move |
 | The design changes | `components` and the styles, as long as the rules stay the same |
-| Real time arrives | One function in `data`, and the page that listens to it |
+| A service announces the changes | [changeSignal.ts](src/shared/changeSignal.ts) and the live updates route: the pages do not move |
 | A new feature, such as offers | A new folder, without opening the others |
 
 These rules are not only written here: **ESLint refuses an import that breaks them**, on my computer and on GitHub. The price is more files than a small app needs. I accept it, because the exercise asks for an app that can grow.
@@ -252,6 +328,8 @@ The exercise is small, but it asks for an app that millions of people could use,
 | A library for the data or the state? | None | React and Next.js are enough for three screens |
 | How to write the styles? | Tailwind CSS | The browser only receives the styles in use, and the colours are in one place |
 | Where does the online version keep its data? | In Supabase, without its library | It accepts normal web requests, so the time limit, the second try and the error messages are the same |
+| How to receive messages? | Server-Sent Events | Receiving was the only part missing. [The comparison with a WebSocket](#receiving-a-message-in-real-time) |
+| Who is logged in? | The person chosen on the welcome page, kept in a cookie | The exercise has users but no password. A cookie lets the server know who you are before it builds the page |
 | A translation library? | None | Next.js handles the addresses. TypeScript refuses a language where a text is missing |
 | Where to keep the comfort choices? | In a cookie | The server reads it, so the text never changes size while the page loads |
 | Follow the sketches exactly? | On a phone, yes. On a computer, the two screens are side by side | You can change conversation without going back |
@@ -259,8 +337,11 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 ## Safety
 
+**The choice of a person is not a login.** There is no password in the exercise, so anyone can choose anyone, on purpose. Everything below works as it would with a real login, which would replace only the way to know who you are.
+
 - **Identity:** the server decides who the author is and when the message was sent. It ignores these values if the browser sends them.
-- **Access:** you can only read and write in your own conversations. For the others, the answer is "not found".
+- **Access:** you can only read and write in your own conversations. For the others, the answer is "not found". Live updates follow the same rule.
+- **Two tabs:** if you choose another person in a second tab, the first one can no longer write. A message is never sent in the name of someone else.
 - **Other sites:** requests that come from another website are refused.
 - **Content:** messages are limited to 2000 characters, and always displayed as text, never as HTML.
 - **Answers of the API:** each one is checked before it is used. Wrong rows are hidden, and the user is told that something is missing.
@@ -269,7 +350,7 @@ The exercise is small, but it asks for an app that millions of people could use,
 
 ## Speed
 
-- The heaviest page needs 117 kB of compressed JavaScript, and 94 kB of it is React and Next.js themselves. The styles add 6 kB.
+- The heaviest page needs 118 kB of compressed JavaScript, and 94 kB of it is React and Next.js themselves. The styles add 6 kB.
 - Data that can load at the same time does.
 - The list stays in place when you change conversation, with its scroll position.
 - The app serves its own fonts, and uses no external script.
@@ -278,7 +359,7 @@ The exercise is small, but it asks for an app that millions of people could use,
 ## Accessibility
 
 - **Keyboard:** everything works without a mouse. A shortcut goes from the list to the open conversation.
-- **Screen readers:** titles, labels, errors, search results and sent messages have a text or are announced.
+- **Screen readers:** titles, labels, errors, search results, sent and received messages have a text or are announced.
 - **Sight:** contrast follows WCAG AA. If the device asks for more contrast, the app gives it without any setting to find.
 - **Small screens and large text:** nothing scrolls sideways at 320 px, even with the largest text.
 - **Movement:** the loading bar stops moving when the device asks for less animation.
@@ -289,11 +370,11 @@ Automated tools find many problems, but not all. **I have not tested the app wit
 
 | Level | What it checks |
 |---|---|
-| 471 unit and integration tests, more than 99 % of the lines | Business rules, API calls, routes and pages, with a simulated network |
-| 74 browser tests | The real build, in Chromium at the size of a computer and in WebKit, the engine of Safari, at the size of a phone |
+| 551 unit and integration tests, more than 99 % of the lines | Business rules, API calls, routes and pages, with a simulated network |
+| 118 browser tests | The real build, in Chromium at the size of a computer and in WebKit, the engine of Safari, at the size of a phone. Some use two browsers at once, for real time |
 | Accessibility tests with axe | Every screen, also with the largest text on a very small phone |
 
-They focus on what would hurt users most: double sending, writing in someone else's conversation, losing a text, showing a token.
+They focus on what would hurt users most: double sending, writing in someone else's conversation, losing a text, showing a token, missing a message.
 
 GitHub Actions runs everything on every push:
 
@@ -385,7 +466,6 @@ flowchart TD
 
 - `API_URL`: the address of the API, `http://localhost:3005` by default. Copy `.env.example` to `.env.local` to change it.
 - `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: use Supabase instead of that API. Both are needed. The key stays on the server: never commit it, and never start its name with `NEXT_PUBLIC_`.
-- The logged-in user: change the id in `src/features/users/domain/getLoggedUserId.ts` to use the app as someone else.
 
 **To prepare Supabase**
 
@@ -400,15 +480,15 @@ I corrected two values of the sample data. In the conversation with Patrick, the
 I made two small corrections in `src/server/middleware/conversations.js`:
 
 - a new conversation appears at once, without restarting the server;
-- the date of a conversation follows its last message.
+- the date of a conversation follows its last message, whose author is given too (`lastMessageAuthorId`).
 
-I also added Camille to `src/server/db.json`. With an API that does not have these corrections, the app still works, but new conversations can stay invisible and dates in the list can be old.
+I also added Camille to `src/server/db.json`. With an API that does not have these corrections, the app still works, but new conversations can stay invisible, dates in the list can be old, and "Nouveau message" does not appear.
 
 ## With more time
 
 1. Tests with a screen reader, on real phones.
 2. Real authentication, and a limit on the number of requests.
-3. New messages in real time. Today, a message from the other person appears after a reload. **Server-Sent Events** would be enough to receive messages: the server pushes them, and sending already works with a normal request. A **WebSocket** is the better choice if we also want "is typing" or "online". Both need an API that can announce a new message, and the app would load what it missed after each reconnection.
+3. Unread messages kept in the database. Today, "Nouveau message" only knows what arrived since you opened the app.
 4. Pagination of conversations and messages, with a change to the API. Until then, Supabase returns the 1000 most recent ones.
 5. Error monitoring, to know about a crash before the users report it.
 

@@ -27,9 +27,11 @@ const rows = [
 const elodie = { id: 3, participantName: 'Elodie', dateTime: '2021-07-07T09:04:27.000Z', dateLabel: '7 juillet 2021' }
 const jeremie = { id: 1, participantName: 'Jeremie', dateTime: '2021-07-07T06:04:09.000Z', dateLabel: '7 juillet 2021' }
 
-const loadPage = async (headers = {}, locale?: string) => {
+const user = { id: 1, nickname: 'Thibaut' }
+
+const loadPage = async (headers = {}, locale?: string, cookies = { user: '1:Thibaut' }) => {
   const res = { statusCode: 200, setHeader: jest.fn() }
-  const result = await getServerSideProps({ req: { headers }, res, locale } as unknown as GetServerSidePropsContext)
+  const result = await getServerSideProps({ req: { headers, cookies }, res, locale } as unknown as GetServerSidePropsContext)
 
   return { res, result }
 }
@@ -53,11 +55,42 @@ describe('getServerSideProps', () => {
     const { res, result } = await loadPage()
 
     expect(result).toEqual({
-      props: { status: 'success', conversations: [elodie, jeremie], hasHiddenConversations: false },
+      props: {
+        status: 'success',
+        user,
+        liveUpdatesPath: '/api/live-updates?userId=1&locale=fr',
+        conversations: [elodie, jeremie],
+        hasHiddenConversations: false,
+      },
     })
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
     expect(res.setHeader).toHaveBeenCalledWith('x-middleware-cache', 'no-cache')
+  })
+
+  it.each([[{}], [{ user: 'someone' }], [{ user: '1:' }], [{ user: '-1:Thibaut' }]])(
+    'sends a visitor whose cookies are %j to the welcome page, without reading any conversation',
+    async (cookies) => {
+      const { result } = await loadPage({}, 'fr', cookies as { user: string })
+
+      expect(result).toEqual({ redirect: { destination: '/welcome', permanent: false } })
+      expect(fetchMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('keeps the language on the way to the welcome page', async () => {
+    const { result } = await loadPage({}, 'en', {} as { user: string })
+
+    expect(result).toEqual({ redirect: { destination: '/en/welcome', permanent: false } })
+  })
+
+  it('asks for the conversations of the chosen person', async () => {
+    fetchMock.mockResolvedValue(Response.json([rows[1]]))
+
+    const { result } = await loadPage({}, 'fr', { user: '4:Elodie' })
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/conversations\/4$/)
+    expect(result).toMatchObject({ props: { user: { id: 4, nickname: 'Elodie' }, conversations: [{ participantName: 'Thibaut' }] } })
   })
 
   it('writes the dates in the language of the address', async () => {
@@ -73,7 +106,7 @@ describe('getServerSideProps', () => {
 
     const { res, result } = await loadPage()
 
-    expect(result).toEqual({ props: { status: 'success', conversations: [], hasHiddenConversations: false } })
+    expect(result).toMatchObject({ props: { status: 'success', conversations: [], hasHiddenConversations: false } })
     expect(res.statusCode).toBe(200)
   })
 
@@ -82,7 +115,7 @@ describe('getServerSideProps', () => {
 
     const { result } = await loadPage()
 
-    expect(result).toEqual({ props: { status: 'success', conversations: [elodie], hasHiddenConversations: true } })
+    expect(result).toMatchObject({ props: { status: 'success', conversations: [elodie], hasHiddenConversations: true } })
     expect(console.warn).toHaveBeenCalledWith(expect.any(String), 1)
   })
 
@@ -91,7 +124,7 @@ describe('getServerSideProps', () => {
 
     const { res, result } = await loadPage()
 
-    expect(result).toEqual({ props: { status: 'error' } })
+    expect(result).toEqual({ props: { status: 'error', user } })
     expect(res.statusCode).toBe(503)
     expect(console.error).toHaveBeenCalledWith(expect.any(String), { kind: 'http', status: 500 })
   })
@@ -101,7 +134,7 @@ describe('getServerSideProps', () => {
 
     const { res, result } = await loadPage({ 'x-nextjs-data': '1' })
 
-    expect(result).toEqual({ props: { status: 'error' } })
+    expect(result).toEqual({ props: { status: 'error', user } })
     expect(res.statusCode).toBe(200)
   })
 

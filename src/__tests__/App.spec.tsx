@@ -23,10 +23,13 @@ const list = {
   hasHiddenConversations: false,
 }
 
+const user = { id: 1, nickname: 'Thibaut' }
+
 const conversation = (conversationId: number, participantName: string) => ({
   Component: ConversationPage,
   pageProps: {
     status: 'success',
+    user,
     ...list,
     conversationId,
     participantName,
@@ -74,8 +77,30 @@ describe('App', () => {
     const { rerender } = render(<App {...toAppProps(conversation(3, 'Elodie'))} />)
     expect(screen.getByRole('banner')).toHaveClass('max-md:invisible')
 
-    rerender(<App {...toAppProps({ Component: HomePage, pageProps: { status: 'success', ...list } })} />)
+    rerender(<App {...toAppProps({ Component: HomePage, pageProps: { status: 'success', user, ...list } })} />)
     expect(screen.getByRole('banner')).not.toHaveClass('max-md:invisible')
+  })
+
+  it('says whose conversations are displayed, and offers to change', () => {
+    render(<App {...toAppProps(conversation(3, 'Elodie'))} />)
+
+    const link = within(screen.getByRole('banner')).getByRole('link', { name: 'Thibaut (changer de personne)' })
+    expect(link).toHaveAttribute('href', '/welcome')
+  })
+
+  it('leaves nothing of one person on the screen of another', () => {
+    const open = conversation(3, 'Elodie')
+    const { rerender } = render(<App {...toAppProps(open)} />)
+    const getField = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /^Votre message/ })
+    fireEvent.change(getField(), { target: { value: 'Brouillon de Thibaut' } })
+
+    // The same person: the text stays
+    rerender(<App {...toAppProps({ ...open, pageProps: { ...open.pageProps } })} />)
+    expect(getField()).toHaveValue('Brouillon de Thibaut')
+
+    rerender(<App {...toAppProps({ ...open, pageProps: { ...open.pageProps, user: { id: 2, nickname: 'Jeremie' } } })} />)
+    expect(getField()).toHaveValue('')
+    expect(screen.getByRole('link', { name: 'Jeremie (changer de personne)' })).toBeInTheDocument()
   })
 
   it('announces a slow navigation on every page', () => {
@@ -97,7 +122,7 @@ describe('App', () => {
     const getMessages = () => screen.getByRole('region', { name: 'Messages' })
 
     const { rerender } = render(
-      <App {...toAppProps({ Component: HomePage, pageProps: { status: 'success', ...list } })} />,
+      <App {...toAppProps({ Component: HomePage, pageProps: { status: 'success', user, ...list } })} />,
     )
     const row = getRow()
     row.focus()
@@ -114,7 +139,7 @@ describe('App', () => {
 
     const users = [{ id: 5, nickname: 'Camille', hasConversation: false }]
     rerender(
-      <App {...toAppProps({ Component: NewConversationPage, pageProps: { status: 'success', ...list, users } })} />,
+      <App {...toAppProps({ Component: NewConversationPage, pageProps: { status: 'success', user, ...list, users } })} />,
     )
     expect(getRow()).toBe(row)
     expect(row).toHaveFocus()

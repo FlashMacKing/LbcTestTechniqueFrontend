@@ -10,12 +10,14 @@ import { findConversationWith } from '@/features/conversations/domain/findConver
 import { toConversationSummaries, type ConversationSummary } from '@/features/conversations/domain/conversationSummary'
 import { UserPicker } from '@/features/users/components/UserPicker'
 import { getUsers } from '@/features/users/data/getUsers'
-import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
-import type { UserChoice } from '@/features/users/domain/user'
+import { readLoggedUser } from '@/features/users/data/loggedUser'
+import type { UserChoice, UserSummary } from '@/features/users/domain/user'
 import { reportApiError } from '@/shared/api'
 import { useTranslations } from '@/shared/i18n/LocaleContext'
 import { toLocale } from '@/shared/i18n/locales'
-import { preventCaching, setUnavailable } from '@/shared/pageResponse'
+import { getLiveUpdatesPath } from '@/shared/liveUpdates'
+import type { AppPageProps } from '@/shared/pageProps'
+import { preventCaching, redirectToWelcome, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { SinglePanel } from '@/shared/ui/SinglePanel'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
@@ -27,20 +29,25 @@ interface ListContext {
 }
 
 type NewConversationPageProps =
-  | ({ status: 'success'; users: UserChoice[] } & ListContext)
+  | ({ status: 'success'; user: UserSummary; users: UserChoice[] } & ListContext)
   | ({ status: 'users-error' } & ListContext)
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = async ({ req, res, locale }) => {
+export const getServerSideProps: GetServerSideProps<NewConversationPageProps & AppPageProps> = async ({ req, res, locale }) => {
   preventCaching(res)
-  const userId = getLoggedUserId()
-  const [conversationsResult, usersResult] = await Promise.allSettled([getConversations(userId), getUsers()])
+  const user = readLoggedUser(req.cookies)
+
+  if (!user) {
+    return redirectToWelcome(locale)
+  }
+
+  const [conversationsResult, usersResult] = await Promise.allSettled([getConversations(user.id), getUsers()])
 
   if (conversationsResult.status === 'rejected') {
     reportApiError('Conversations unavailable:', conversationsResult.reason)
     setUnavailable(req, res)
 
-    return { props: { status: 'error' } }
+    return { props: { status: 'error', user } }
   }
 
   const { conversations, rejectedCount: rejectedConversations } = conversationsResult.value
@@ -49,8 +56,10 @@ export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = 
     console.warn('Malformed conversations hidden:', rejectedConversations)
   }
 
-  const context: ListContext = {
-    conversations: toConversationSummaries(conversations, userId, toLocale(locale)),
+  const context: ListContext & Required<AppPageProps> = {
+    user,
+    liveUpdatesPath: getLiveUpdatesPath({ userId: user.id, locale: toLocale(locale) }),
+    conversations: toConversationSummaries(conversations, user.id, toLocale(locale)),
     hasHiddenConversations: rejectedConversations > 0,
   }
 
@@ -68,8 +77,8 @@ export const getServerSideProps: GetServerSideProps<NewConversationPageProps> = 
   }
 
   const userChoices = users
-    .filter(({ id }) => id !== userId)
-    .map((user) => ({ ...user, hasConversation: findConversationWith(conversations, userId, user.id) !== undefined }))
+    .filter(({ id }) => id !== user.id)
+    .map((other) => ({ ...other, hasConversation: findConversationWith(conversations, user.id, other.id) !== undefined }))
 
   return { props: { status: 'success', ...context, users: userChoices } }
 }
@@ -117,7 +126,7 @@ function NewConversation({ children }: { children: ReactNode }) {
   )
 }
 
-function UserSelection({ users }: { users: UserChoice[] }) {
+function UserSelection({ userId, users }: { userId: number; users: UserChoice[] }) {
   const t = useTranslations()
   const router = useRouter()
   const isMountedRef = useIsMounted()
@@ -133,7 +142,7 @@ function UserSelection({ users }: { users: UserChoice[] }) {
   }
 
   const handleSelect = async (recipientId: number) => {
-    const result = await openConversation(recipientId)
+    const result = await openConversation(userId, recipientId)
 
     if (!result.ok) {
       return result.failure
@@ -168,7 +177,7 @@ function NewConversationContent(props: NewConversationPageProps) {
       {props.status === 'users-error' ? (
         <Unavailable title={t.userPicker.unavailableTitle} />
       ) : (
-        <UserSelection users={props.users} />
+        <UserSelection userId={props.user.id} users={props.users} />
       )}
     </NewConversation>
   )

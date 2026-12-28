@@ -47,12 +47,12 @@ const mockApi = (answers: Partial<Record<'conversations' | 'users' | 'write', An
   })
 }
 
-const post = async (body: unknown, request = {}) => {
+const post = async (body: object, request = {}) => {
   const res = { setHeader: jest.fn(), status: jest.fn(), json: jest.fn() }
   res.status.mockReturnValue(res)
   const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }
   await handler(
-    { method: 'POST', headers, query: {}, body, ...request } as unknown as NextApiRequest,
+    { method: 'POST', headers, cookies: { user: '1:Thibaut' }, query: {}, body: { userId: 1, ...body }, ...request } as unknown as NextApiRequest,
     res as unknown as NextApiResponse,
   )
 
@@ -157,6 +157,17 @@ describe('POST /api/conversations', () => {
     expect(received).toBe(expected)
     expect(getWrites()).toHaveLength(1)
     expect(JSON.stringify([answer, jest.mocked(console.error).mock.calls])).not.toContain('secret')
+  })
+
+  it.each([
+    ['nobody is chosen', {}, 1],
+    ['someone else was chosen in another tab', { user: '2:Jeremie' }, 1],
+    ['the page does not say for whom it was opened', { user: '1:Thibaut' }, undefined],
+  ])('answers 401 when %s, without calling the API', async (_case, cookies, userId) => {
+    const { status } = await post({ recipientId: 5, userId }, { cookies })
+
+    expect(status).toBe(401)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('limits the size of a request', () => {

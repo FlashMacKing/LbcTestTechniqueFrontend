@@ -18,6 +18,13 @@ describe('updateLastMessageDates', () => {
     ])
   })
 
+  it('knows that the last message is now mine', () => {
+    const received = { ...jeremie, isLastMessageReceived: true as const }
+
+    const [updated] = updateLastMessageDates([received], { 1: '2021-07-08T21:30:00.000Z' }, 'fr')
+    expect(updated.isLastMessageReceived).toBeUndefined()
+  })
+
   it('keeps the date of the list when it is more recent', () => {
     expect(updateLastMessageDates([elodie, jeremie], { 3: '2021-07-01T00:00:00.000Z' }, 'fr')).toEqual([elodie, jeremie])
   })

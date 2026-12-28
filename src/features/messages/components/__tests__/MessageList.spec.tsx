@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MessageList } from '../MessageList'
 
 const createMessage = (id: number, isMine: boolean) => ({
@@ -46,7 +46,22 @@ describe('MessageList', () => {
     expect(scrollAfterAdding(true)).toBe(0)
   })
 
-  it('does not move while I read older messages', () => {
+  it('does not move while I read older messages, but offers to go to the new one', () => {
     expect(scrollAfterAdding(false)).toBe(-300)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voir le nouveau message' }))
+    const region = screen.getByRole('region', { name: 'Messages' })
+    expect(region.scrollTop).toBe(0)
+    expect(region).toHaveFocus()
+
+    fireEvent.scroll(region)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('offers nothing when the new message is already visible', () => {
+    const { rerender } = render(<MessageList messages={[createMessage(1, true)]} participantName="Jeremie" />)
+    rerender(<MessageList messages={[createMessage(1, true), createMessage(2, false)]} participantName="Jeremie" />)
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

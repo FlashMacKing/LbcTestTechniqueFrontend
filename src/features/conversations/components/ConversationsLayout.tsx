@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocale, useTranslations } from '@/shared/i18n/LocaleContext'
 import { matchesSearch } from '@/shared/search'
 import { mainIconButtonClass } from '@/shared/ui/Button'
 import { PlusIcon } from '@/shared/ui/icons'
 import { SearchField } from '@/shared/ui/SearchField'
-import { updateLastMessageDates, type ConversationSummary } from '../domain/conversationSummary'
+import { findNewMessages, updateLastMessageDates, type ConversationSummary } from '../domain/conversationSummary'
 import { ConversationList } from './ConversationList'
 import { ConversationShortcut } from './ConversationShortcut'
 
@@ -41,9 +41,21 @@ export function ConversationsLayout({
   )
   const [query, setQuery] = useState('')
   const isSearching = query.trim() !== ''
-  const foundConversations = updateLastMessageDates(conversations, sentDates, locale).filter(
-    ({ participantName }) => matchesSearch(participantName, query),
+  const currentConversations = updateLastMessageDates(conversations, sentDates, locale)
+  const foundConversations = currentConversations.filter(({ participantName }) => matchesSearch(participantName, query))
+  // The API does not know what was read: "new" means since the list was first displayed
+  const [seenDates, setSeenDates] = useState<Record<number, string>>(() =>
+    Object.fromEntries(conversations.map(({ id, dateTime }) => [id, dateTime])),
   )
+  const activeDate = currentConversations.find(({ id }) => id === activeConversationId)?.dateTime
+  const newMessages = findNewMessages(currentConversations, seenDates).filter(({ id }) => id !== activeConversationId)
+
+  useEffect(() => {
+    if (activeConversationId !== undefined && activeDate !== undefined) {
+      setSeenDates((current) => ({ ...current, [activeConversationId]: activeDate }))
+    }
+  }, [activeConversationId, activeDate])
+
   // The open detail holds the h1
   const Heading = isDetailOpen ? 'h2' : 'h1'
 
@@ -77,7 +89,11 @@ export function ConversationsLayout({
             On a phone, the space at the bottom keeps the last row above the round button */}
         <div className="relative min-h-48 flex-1 overflow-y-auto px-3 pt-1 pb-3.5 focus-visible:-outline-offset-3 max-md:scroll-pb-24 max-md:pb-24 md:px-2.5">
           {foundConversations.length > 0 && (
-            <ConversationList conversations={foundConversations} activeConversationId={activeConversationId} />
+            <ConversationList
+              conversations={foundConversations}
+              activeConversationId={activeConversationId}
+              newMessageIds={newMessages.map(({ id }) => id)}
+            />
           )}
           {conversations.length === 0 && <p className="px-2.5 text-muted">{t.conversations.emptyTitle}</p>}
           <div role="status">
@@ -95,6 +111,13 @@ export function ConversationsLayout({
           )}
         </div>
       </nav>
+      {/* Outside the list, which is hidden on a phone while a conversation is open.
+          The date in the key: a second message from the same person is announced too */}
+      <div role="status" className="sr-only">
+        {newMessages.map(({ id, dateTime, participantName }) => (
+          <p key={`${id} ${dateTime}`}>{t.conversations.newMessageFrom(participantName)}</p>
+        ))}
+      </div>
       {/* The key gives each conversation its own scroll position, text and sent messages */}
       <div
         key={activeConversationId}

@@ -61,4 +61,12 @@ describe('toConversationSummaries', () => {
     ])
     expect(toConversationSummaries([conversation], 1, 'en')[0].dateLabel).toBe('7 July 2021')
   })
+
+  it('knows who wrote the last message', () => {
+    const conversation = createConversation({ lastMessageAuthorId: 2 })
+
+    expect(toConversationSummaries([conversation], 1, 'fr')[0].isLastMessageReceived).toBe(true)
+    // Next.js refuses to send undefined to the browser
+    expect(toConversationSummaries([conversation], 2, 'fr')[0]).not.toHaveProperty('isLastMessageReceived')
+  })
 })

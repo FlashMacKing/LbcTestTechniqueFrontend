@@ -38,9 +38,12 @@ const mockApi = (answers: Partial<Record<'conversations' | 'users', Answer>> = {
   fetchMock.mockImplementation((url: string) => (url.endsWith('/users') ? api.users() : api.conversations()))
 }
 
-const loadPage = async (headers = {}) => {
+const user = { id: 1, nickname: 'Thibaut' }
+const liveUpdatesPath = '/api/live-updates?userId=1&locale=fr'
+
+const loadPage = async (headers = {}, cookies: object = { user: '1:Thibaut' }) => {
   const res = { statusCode: 200, setHeader: jest.fn() }
-  const result = await getServerSideProps({ req: { headers }, res } as unknown as GetServerSidePropsContext)
+  const result = await getServerSideProps({ req: { headers, cookies }, res } as unknown as GetServerSidePropsContext)
 
   return { res, result }
 }
@@ -66,6 +69,8 @@ describe('getServerSideProps', () => {
     expect(result).toEqual({
       props: {
         status: 'success',
+        user,
+        liveUpdatesPath,
         ...context,
         users: [
           { id: 2, nickname: 'Jeremie', hasConversation: true },
@@ -75,6 +80,13 @@ describe('getServerSideProps', () => {
     })
     expect(res.statusCode).toBe(200)
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
+  })
+
+  it('sends a visitor who has not said who they are to the welcome page', async () => {
+    const { result } = await loadPage({}, {})
+
+    expect(result).toEqual({ redirect: { destination: '/welcome', permanent: false } })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('loads both at the same time', async () => {
@@ -106,8 +118,8 @@ describe('getServerSideProps', () => {
   })
 
   it.each([
-    ['conversations', { status: 'error' }],
-    ['users', { status: 'users-error', ...context }],
+    ['conversations', { status: 'error', user }],
+    ['users', { status: 'users-error', user, liveUpdatesPath, ...context }],
   ])('says what is missing when the %s cannot be loaded', async (endpoint, props) => {
     mockApi({ [endpoint]: httpError })
 

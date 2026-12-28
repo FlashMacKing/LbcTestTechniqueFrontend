@@ -4,9 +4,10 @@ import type { WriteFailure } from '@/shared/writeFailure'
 
 type OpenConversationResult = { ok: true; conversationId: number } | { ok: false; failure: WriteFailure }
 
-// Runs in the browser. Opens the existing conversation with this person, or creates it
-export const openConversation = async (recipientId: number): Promise<OpenConversationResult> => {
-  const result = await postToApp('/api/conversations', { recipientId })
+// Runs in the browser. Opens the existing conversation with this person, or creates it.
+// userId is the person the page was opened for: the server refuses if it is now someone else
+export const openConversation = async (userId: number, recipientId: number): Promise<OpenConversationResult> => {
+  const result = await postToApp('/api/conversations', { userId, recipientId })
 
   if (!result.ok) {
     return result

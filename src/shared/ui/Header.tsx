@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import logo from '@/assets/lbc-logo.webp'
 import { useTranslations } from '../i18n/LocaleContext'
+import { Avatar } from './Avatar'
 import { ComfortMenu } from './ComfortMenu'
 import { LanguageLink } from './LanguageLink'
 
@@ -10,9 +11,11 @@ interface HeaderProps {
   isHiddenOnMobile: boolean
   // The current page, without its language
   path: string
+  // The person whose conversations are displayed
+  userName?: string
 }
 
-export function Header({ isHiddenOnMobile, path }: HeaderProps) {
+export function Header({ isHiddenOnMobile, path, userName }: HeaderProps) {
   const t = useTranslations()
 
   return (
@@ -28,6 +31,17 @@ export function Header({ isHiddenOnMobile, path }: HeaderProps) {
         <div className="flex items-center md:gap-2">
           <LanguageLink path={path} />
           <ComfortMenu />
+          {userName && (
+            <Link
+              href="/welcome"
+              title={`${userName} (${t.welcome.changeUser})`}
+              className="inline-flex min-h-12 items-center gap-2.5 rounded-[28px] underline-offset-4 hover:underline max-md:ml-1"
+            >
+              <Avatar name={userName} />
+              <span className="line-clamp-1 max-w-40 font-bold wrap-anywhere max-md:sr-only">{userName}</span>
+              <span className="sr-only">({t.welcome.changeUser})</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>

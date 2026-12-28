@@ -11,9 +11,9 @@ const createConversation = (id: number, senderId: number, recipientId: number, l
 const createDb = () => ({
   conversations: [createConversation(1, 1, 2, 100), createConversation(2, 3, 1, 200), createConversation(3, 2, 3, 300)],
   messages: [
-    { id: 1, conversationId: 1, timestamp: 150 },
-    { id: 2, conversationId: 1, timestamp: 120 },
-    { id: 3, conversationId: 2, timestamp: 50 },
+    { id: 1, conversationId: 1, timestamp: 150, authorId: 2 },
+    { id: 2, conversationId: 1, timestamp: 120, authorId: 1 },
+    { id: 3, conversationId: 2, timestamp: 50, authorId: 3 },
     { id: 4, conversationId: 2 },
     { id: 5, conversationId: 3, timestamp: 999 },
   ],
@@ -37,8 +37,11 @@ const call = (state: object, request: object = {}) => {
 }
 
 describe('conversations middleware', () => {
-  it('returns the conversations the user sent or received, dated by their last message', () => {
-    expect(call(createDb()).rows).toEqual([createConversation(1, 1, 2, 150), createConversation(2, 3, 1, 200)])
+  it('returns the conversations the user sent or received, with the date and the author of their last message', () => {
+    expect(call(createDb()).rows).toEqual([
+      { ...createConversation(1, 1, 2, 150), lastMessageAuthorId: 2 },
+      { ...createConversation(2, 3, 1, 200), lastMessageAuthorId: 3 },
+    ])
   })
 
   it('returns a conversation created after the start', () => {

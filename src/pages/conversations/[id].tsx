@@ -14,6 +14,7 @@ import { ListenButton } from '@/features/messages/components/ListenButton'
 import { MessageForm } from '@/features/messages/components/MessageForm'
 import { useUnsentMessages } from '@/features/messages/components/UnsentMessages'
 import { MessageList } from '@/features/messages/components/MessageList'
+import { ReceivedMessages } from '@/features/messages/components/ReceivedMessages'
 import { getMessages } from '@/features/messages/data/getMessages'
 import { sendMessage } from '@/features/messages/data/sendMessage'
 import {
@@ -22,11 +23,14 @@ import {
   type DisplayedMessage,
   type SentMessage,
 } from '@/features/messages/domain/displayedMessage'
-import { getLoggedUserId } from '@/features/users/domain/getLoggedUserId'
+import { readLoggedUser } from '@/features/users/data/loggedUser'
+import type { UserSummary } from '@/features/users/domain/user'
 import { reportApiError } from '@/shared/api'
 import { useLocale, useTranslations } from '@/shared/i18n/LocaleContext'
 import { toLocale } from '@/shared/i18n/locales'
-import { preventCaching, setUnavailable } from '@/shared/pageResponse'
+import { getLiveUpdatesPath } from '@/shared/liveUpdates'
+import type { AppPageProps } from '@/shared/pageProps'
+import { preventCaching, redirectToWelcome, setUnavailable } from '@/shared/pageResponse'
 import { Button } from '@/shared/ui/Button'
 import { SinglePanel } from '@/shared/ui/SinglePanel'
 import { StatusMessage } from '@/shared/ui/StatusMessage'
@@ -44,11 +48,16 @@ interface MessagesContext {
 }
 
 type ConversationPageProps =
-  | ({ status: 'success' } & ConversationContext & MessagesContext)
+  | ({ status: 'success'; user: UserSummary } & ConversationContext & MessagesContext)
   | ({ status: 'messages-error' } & ConversationContext)
   | { status: 'error' }
 
-export const getServerSideProps: GetServerSideProps<ConversationPageProps> = async ({ params, req, res, locale }) => {
+export const getServerSideProps: GetServerSideProps<ConversationPageProps & AppPageProps> = async ({
+  params,
+  req,
+  res,
+  locale,
+}) => {
   preventCaching(res)
   const conversationId = parseConversationId(params?.id)
 
@@ -56,9 +65,14 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
     return { notFound: true }
   }
 
-  const userId = getLoggedUserId()
+  const user = readLoggedUser(req.cookies)
+
+  if (!user) {
+    return redirectToWelcome(locale)
+  }
+
   const [conversationsResult, messagesResult] = await Promise.allSettled([
-    getConversations(userId),
+    getConversations(user.id),
     getMessages(conversationId),
   ])
 
@@ -66,7 +80,7 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
     reportApiError('Conversations unavailable:', conversationsResult.reason)
     setUnavailable(req, res)
 
-    return { props: { status: 'error' } }
+    return { props: { status: 'error', user } }
   }
 
   const { conversations, rejectedCount: rejectedConversations } = conversationsResult.value
@@ -84,8 +98,8 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
 
   const context: ConversationContext = {
     conversationId,
-    participantName: getOtherParticipantName(conversation, userId),
-    conversations: toConversationSummaries(conversations, userId, toLocale(locale)),
+    participantName: getOtherParticipantName(conversation, user.id),
+    conversations: toConversationSummaries(conversations, user.id, toLocale(locale)),
     hasHiddenConversations: rejectedConversations > 0,
   }
 
@@ -93,7 +107,14 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
     reportApiError('Messages unavailable:', messagesResult.reason)
     setUnavailable(req, res)
 
-    return { props: { status: 'messages-error', ...context } }
+    return {
+      props: {
+        status: 'messages-error',
+        user,
+        liveUpdatesPath: getLiveUpdatesPath({ userId: user.id, locale: toLocale(locale) }),
+        ...context,
+      },
+    }
   }
 
   const { messages, rejectedCount: rejectedMessages } = messagesResult.value
@@ -105,8 +126,10 @@ export const getServerSideProps: GetServerSideProps<ConversationPageProps> = asy
   return {
     props: {
       status: 'success',
+      user,
+      liveUpdatesPath: getLiveUpdatesPath({ userId: user.id, locale: toLocale(locale), conversationId }),
       ...context,
-      messages: toDisplayedMessages(messages, userId, toLocale(locale)),
+      messages: toDisplayedMessages(messages, user.id, toLocale(locale)),
       hasHiddenMessages: rejectedMessages > 0,
     },
   }
@@ -132,11 +155,12 @@ function UnavailableConversation() {
 }
 
 function Conversation({
+  userId,
   conversationId,
   participantName,
   messages,
   hasHiddenMessages,
-}: Pick<ConversationContext, 'conversationId' | 'participantName'> & MessagesContext) {
+}: { userId: number } & Pick<ConversationContext, 'conversationId' | 'participantName'> & MessagesContext) {
   const locale = useLocale()
   const t = useTranslations()
   const [sentMessages, setSentMessages] = useState<SentMessage[]>([])
@@ -145,7 +169,7 @@ function Conversation({
   const allMessages = addSentMessages(messages, sentMessages, locale)
 
   const handleSend = async (body: string) => {
-    const result = await sendMessage(conversationId, body)
+    const result = await sendMessage(userId, conversationId, body)
 
     if (!result.ok) {
       return result.failure
@@ -181,6 +205,7 @@ function Conversation({
           </div>
         </div>
       )}
+      <ReceivedMessages messages={allMessages} participantName={participantName} />
       <MessageForm
         participantName={participantName}
         onSend={handleSend}
@@ -215,6 +240,7 @@ function ConversationContent(props: ConversationPageProps) {
 
   return (
     <Conversation
+      userId={props.user.id}
       conversationId={props.conversationId}
       participantName={props.participantName}
       messages={props.messages}

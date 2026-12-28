@@ -16,6 +16,7 @@ const context = {
   ],
   hasHiddenConversations: false,
 }
+const user = { id: 1, nickname: 'Thibaut' }
 const users = [{ id: 5, nickname: 'Camille', hasConversation: false }]
 
 const renderPage = (props: ComponentProps<typeof NewConversationPage>) =>
@@ -43,7 +44,7 @@ beforeEach(() => {
 
 describe('NewConversationPage', () => {
   it('shows the people next to the list, where no conversation is open', () => {
-    renderPage({ status: 'success', ...context, users })
+    renderPage({ status: 'success', user, ...context, users })
 
     expect(document.title).toBe('Nouvelle conversation - leboncoin')
     expectOnlyMainHeading()
@@ -52,7 +53,7 @@ describe('NewConversationPage', () => {
   })
 
   it('offers a shortcut over the list to its title', () => {
-    renderPage({ status: 'success', ...context, users })
+    renderPage({ status: 'success', user, ...context, users })
 
     const shortcut = getList().getByRole<HTMLAnchorElement>('link', { name: 'Aller à la conversation' })
     document.querySelector<HTMLElement>(shortcut.hash)?.focus()
@@ -61,18 +62,18 @@ describe('NewConversationPage', () => {
 
   it('opens the conversation with the chosen person', async () => {
     jest.mocked(openConversation).mockResolvedValue({ ok: true, conversationId: 9 })
-    renderPage({ status: 'success', ...context, users })
+    renderPage({ status: 'success', user, ...context, users })
 
     await selectCamille()
 
-    expect(openConversation).toHaveBeenCalledWith(5)
+    expect(openConversation).toHaveBeenCalledWith(1, 5)
     expect(mockPush.mock.calls).toEqual([['/conversations/9']])
   })
 
   it('does not leave the screen opened before the answer', async () => {
     let answer: (result: { ok: true; conversationId: number }) => void = () => {}
     jest.mocked(openConversation).mockReturnValue(new Promise((resolve) => (answer = resolve)))
-    const { unmount } = renderPage({ status: 'success', ...context, users })
+    const { unmount } = renderPage({ status: 'success', user, ...context, users })
     await selectCamille()
 
     unmount()
@@ -83,7 +84,7 @@ describe('NewConversationPage', () => {
 
   it('stays on the page and explains a failure', async () => {
     jest.mocked(openConversation).mockResolvedValue({ ok: false, failure: 'unavailable' })
-    renderPage({ status: 'success', ...context, users })
+    renderPage({ status: 'success', user, ...context, users })
 
     await selectCamille()
 
@@ -92,14 +93,14 @@ describe('NewConversationPage', () => {
   })
 
   it('works without any conversation yet', () => {
-    renderPage({ status: 'success', conversations: [], hasHiddenConversations: false, users })
+    renderPage({ status: 'success', user, conversations: [], hasHiddenConversations: false, users })
 
     expect(getList().getByText('Aucune conversation')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Camille/ })).toBeInTheDocument()
   })
 
   it('explains that there is nobody to write to', () => {
-    renderPage({ status: 'success', ...context, users: [] })
+    renderPage({ status: 'success', user, ...context, users: [] })
 
     expect(screen.getByRole('heading', { level: 2, name: 'Aucun utilisateur disponible' })).toBeInTheDocument()
   })
